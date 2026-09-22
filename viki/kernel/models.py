@@ -1,0 +1,212 @@
+"""Typed objects crossing the VIKI policy boundary."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import time
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class DataClass(StrEnum):
+    PUBLIC = "public"
+    INTERNAL = "internal"
+    PRIVATE = "private"
+    SECRET = "secret"
+    CREDENTIAL = "credential"
+
+
+class UserMode(StrEnum):
+    OBSERVE = "observe"
+    EDIT_WORKSPACE = "edit_workspace"
+    COMMUNICATE = "communicate"
+
+
+class CapabilityName(StrEnum):
+    SYSTEM_GET_STATUS = "system.get_status"
+    FILESYSTEM_LIST_WORKSPACE = "filesystem.list_workspace"
+    FILESYSTEM_READ_FILE = "filesystem.read_file"
+    FILESYSTEM_WRITE_FILE = "filesystem.write_file"
+    DEVELOPER_RUN_TESTS = "developer.run_tests"
+
+
+class PolicyDecision(StrEnum):
+    ALLOW = "allow"
+    CONFIRM = "confirm"
+    DENY = "deny"
+
+
+class GetStatusArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class ListWorkspaceArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    path: str = ""
+
+
+class ReadFileArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    path: str
+    max_bytes: int = Field(default=65_536, ge=1, le=10_485_760)
+
+
+class WriteFileArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    path: str
+    content: str
+    overwrite: bool = True
+
+
+class RunTestsArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    suite: str = Field(default="unit", pattern=r"^(unit|integration|contract|missions)$")
+    path: str | None = None
+    timeout_s: int = Field(default=300, ge=1, le=1800)
+
+
+@dataclass(frozen=True, slots=True)
+class Identity:
+    identity_id: str
+    kind: str = "agent"
+
+
+@dataclass(frozen=True, slots=True)
+class Workspace:
+    workspace_id: str
+    root: str
+
+
+@dataclass(frozen=True, slots=True)
+class TaskContext:
+    identity: Identity
+    workspace: Workspace | None
+    input_data_class: DataClass
+    mode: UserMode
+
+
+def canonical_json(value: Any) -> str:
+    """Serialize JSON deterministically for authorization binding."""
+
+    return json.dumps(
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+
+
+def digest_invocation(
+    *,
+    capability: str,
+    identity_id: str,
+    workspace_id: str | None,
+    args: BaseModel,
+) -> str:
+    payload = {
+        "args": args.model_dump(mode="json"),
+        "capability": capability,
+        "identity_id": identity_id,
+        "workspace_id": workspace_id,
+    }
+    return hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True, slots=True)
+class Invocation:
+    capability: CapabilityName
+    identity_id: str
+    workspace_id: str | None
+    args: BaseModel
+    input_data_class: DataClass
+
+    @property
+    def args_digest(self) -> str:
+        return digest_invocation(
+            capability=self.capability.value,
+            identity_id=self.identity_id,
+            workspace_id=self.workspace_id,
+            args=self.args,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class InvocationToken:
+    payload_b64: str
+    signature_b64: str
+
+    @classmethod
+    def issue(
+        cls,
+        *,
+        secret: bytes,
+        invocation: Invocation,
+        policy_revision: str,
+        expires_at: float,
+        confirmation_id: str | None,
+    ) -> "InvocationToken":
+        payload = {
+            "args_digest": invocation.args_digest,
+            "capability": invocation.capability.value,
+            "confirmation_id": confirmation_id,
+            "expires_at": expires_at,
+            "identity_id": invocation.identity_id,
+            "input_data_class": invocation.input_data_class.value,
+            "policy_revision": policy_revision,
+            "workspace_id": invocation.workspace_id,
+        }
+        raw = canonical_json(payload).encode("utf-8")
+        encoded = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+        signature = hmac.new(secret, encoded.encode("ascii"), hashlib.sha256).digest()
+        signature_b64 = base64.urlsafe_b64encode(signature).decode("ascii").rstrip("=")
+        return cls(payload_b64=encoded, signature_b64=signature_b64)
+
+    def verify(
+        self,
+        *,
+        secret: bytes,
+        invocation: Invocation,
+        policy_revision: str,
+        confirmation_id: str | None,
+        now: float | None = None,
+    ) -> None:
+        expected = hmac.new(
+            secret,
+            self.payload_b64.encode("ascii"),
+            hashlib.sha256,
+        ).digest()
+        actual = base64.urlsafe_b64decode(self.signature_b64 + "===")
+        if not hmac.compare_digest(expected, actual):
+            raise PermissionError("invalid invocation token signature")
+
+        raw = base64.urlsafe_b64decode(self.payload_b64 + "===")
+        payload = json.loads(raw.decode("utf-8"))
+        current_time = time.time() if now is None else now
+
+        if current_time >= float(payload["expires_at"]):
+            raise PermissionError("invocation token expired")
+        if payload["policy_revision"] != policy_revision:
+            raise PermissionError("invocation token policy revision is stale")
+        if payload["confirmation_id"] != confirmation_id:
+            raise PermissionError("confirmation binding mismatch")
+        if payload["capability"] != invocation.capability.value:
+            raise PermissionError("capability binding mismatch")
+        if payload["identity_id"] != invocation.identity_id:
+            raise PermissionError("identity binding mismatch")
+        if payload["workspace_id"] != invocation.workspace_id:
+            raise PermissionError("workspace binding mismatch")
+        if payload["input_data_class"] != invocation.input_data_class.value:
+            raise PermissionError("data-class binding mismatch")
+        if payload["args_digest"] != invocation.args_digest:
+            raise PermissionError("canonical argument binding mismatch")
+
