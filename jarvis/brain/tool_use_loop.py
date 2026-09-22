@@ -646,6 +646,15 @@ class ToolUseLoop:
         # Caller-supplied keys for every tool's ``ExecutionContext.config``
         # (see BrainDispatcher.tool_context). Per-turn keys set below win.
         self._tool_context = dict(tool_context or {})
+        # Optional VIKI Phase-6B seam. Normal PersonalJarvis turns are unchanged.
+        # Partial configuration fails closed.
+        self._viki_brain_gate = self._tool_context.get("_viki_brain_tool_gate")
+        self._viki_task_context = self._tool_context.get("_viki_task_context")
+        if (self._viki_brain_gate is None) != (self._viki_task_context is None):
+            raise ValueError(
+                "VIKI tool gate requires both _viki_brain_tool_gate and "
+                "_viki_task_context"
+            )
         # A scheduled/background turn (BUG-212): an unknown tool name is fed
         # back and the loop continues — no listener to keep from silence.
         self._unattended = bool(self._tool_context.get("unattended"))
@@ -685,6 +694,41 @@ class ToolUseLoop:
         # ``None`` on every path but the chat: those turns are unchanged.
         self._control = loop_control
         self._last_phase: tuple[str, str] | None = None
+
+    def _viki_filter_tool_schemas(
+        self, tools_payload: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Project provider-visible tools through VIKI when enabled."""
+        if self._viki_brain_gate is None:
+            return tools_payload
+        try:
+            return list(
+                self._viki_brain_gate.filter_tools(
+                    self._viki_task_context,
+                    tuple(tools_payload),
+                )
+            )
+        except Exception as exc:
+            log.exception("tool_use_loop: VIKI tool projection failed closed")
+            raise RuntimeError("VIKI tool projection failed closed") from exc
+
+    def _viki_authorize_tool_call(
+        self,
+        tool_name: str,
+        tool_args: dict[str, Any],
+    ) -> tuple[bool, str]:
+        """Run the VIKI pre-execution entitlement + typed-args gate."""
+        if self._viki_brain_gate is None:
+            return True, ""
+        try:
+            return self._viki_brain_gate.authorize_call(
+                self._viki_task_context,
+                tool_name,
+                tool_args,
+            )
+        except Exception as exc:
+            log.exception("tool_use_loop: VIKI invocation gate failed closed")
+            return False, f"VIKI invocation gate failure: {type(exc).__name__}"
 
     def _resolve_tool(self, requested: str) -> tuple[Tool | None, str]:
         """Look up a model-requested tool name, tolerating separator/case drift.
@@ -944,7 +988,7 @@ class ToolUseLoop:
         """
         tid = trace_id or uuid4()
         current_messages = list(messages)
-        tools_payload = self._tool_schemas()
+        tools_payload = self._viki_filter_tool_schemas(self._tool_schemas())
         final_agg = StreamingAggregate()
         ack_attempted = False
         loop_started = time.monotonic()
@@ -1478,6 +1522,27 @@ class ToolUseLoop:
                             f"'list my projects'."
                         ),
                     }
+                elif self._viki_brain_gate is not None:
+                    viki_allowed, viki_reason = self._viki_authorize_tool_call(
+                        tool_name, tool_args
+                    )
+                    if not viki_allowed:
+                        log.info(
+                            "tool_use_loop: VIKI gate blocked %s: %s",
+                            tool_name,
+                            viki_reason,
+                        )
+                        await self._publish_guard_denied(
+                            tool_name,
+                            f"viki: {viki_reason}",
+                            tid,
+                        )
+                        tool_result_payload = {
+                            "success": False,
+                            "blocked": True,
+                            "output": None,
+                            "error": "Tool invocation denied by the VIKI policy gate.",
+                        }
                 else:
                     # Stamp the turn's resolved output language so deterministic
                     # tool readbacks (computer_use "On it"/"Done") speak the
