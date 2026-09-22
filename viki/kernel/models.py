@@ -164,6 +164,7 @@ class InvocationToken:
         secret: bytes,
         invocation: Invocation,
         policy_revision: str,
+        entitlement_revision: str,
         expires_at: float,
         confirmation_id: str | None,
     ) -> "InvocationToken":
@@ -175,6 +176,7 @@ class InvocationToken:
             "identity_id": invocation.identity_id,
             "input_data_class": invocation.input_data_class.value,
             "policy_revision": policy_revision,
+            "entitlement_revision": entitlement_revision,
             "workspace_id": invocation.workspace_id,
             "object_binding": (
                 {
@@ -200,6 +202,7 @@ class InvocationToken:
         secret: bytes,
         invocation: Invocation,
         policy_revision: str,
+        entitlement_revision: str,
         confirmation_id: str | None,
         now: float | None = None,
     ) -> None:
@@ -220,6 +223,8 @@ class InvocationToken:
             raise PermissionError("invocation token expired")
         if payload["policy_revision"] != policy_revision:
             raise PermissionError("invocation token policy revision is stale")
+        if payload.get("entitlement_revision") != entitlement_revision:
+            raise PermissionError("invocation token entitlement revision is stale")
         if payload["confirmation_id"] != confirmation_id:
             raise PermissionError("confirmation binding mismatch")
         if payload["capability"] != invocation.capability.value:

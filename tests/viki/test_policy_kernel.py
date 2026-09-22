@@ -86,7 +86,7 @@ def test_argument_mutation_cannot_reuse_token() -> None:
         input_data_class=inv.input_data_class,
     )
     with pytest.raises(PermissionError, match="canonical argument"):
-        engine.verify_token(invocation=mutated, token=token)
+        engine.verify_token(ctx=context(), invocation=mutated, token=token)
 
 
 def test_identity_binding_cannot_be_swapped() -> None:
@@ -109,7 +109,7 @@ def test_identity_binding_cannot_be_swapped() -> None:
         input_data_class=inv.input_data_class,
     )
     with pytest.raises(PermissionError, match="identity"):
-        engine.verify_token(invocation=swapped, token=token)
+        engine.verify_token(ctx=context(), invocation=swapped, token=token)
 
 
 def test_policy_revision_invalidates_old_token() -> None:
@@ -127,7 +127,7 @@ def test_policy_revision_invalidates_old_token() -> None:
 
     engine.snapshot = PolicySnapshot(secret=engine.snapshot.secret, revision="rev-2")
     with pytest.raises(PermissionError, match="policy revision"):
-        engine.verify_token(invocation=inv, token=token)
+        engine.verify_token(ctx=context(), invocation=inv, token=token)
 
 
 def test_token_expiry_is_enforced() -> None:
@@ -157,7 +157,7 @@ def test_token_expiry_is_enforced() -> None:
     assert token is not None
 
     with pytest.raises(PermissionError, match="expired"):
-        engine.verify_token(invocation=valid, token=token, now=9999999999.0)
+        engine.verify_token(ctx=TaskContext(Identity("viki-agent"), Workspace("ws-1", r"C:\workspace"), DataClass.PUBLIC, UserMode.OBSERVE), invocation=valid, token=token, now=9999999999.0)
 
 
 def test_deep_freeze_protects_nested_payloads() -> None:

@@ -1,8 +1,7 @@
-"""Authoritative entitlement + authorization policy for Phase 1."""
+"""Authoritative entitlement + authorization policy for the VIKI kernel."""
 
 from __future__ import annotations
 
-import hashlib
 import secrets
 import time
 from dataclasses import dataclass
@@ -14,6 +13,7 @@ from .models import (
     PolicyDecision,
     TaskContext,
 )
+from .projection import CapabilityProjection
 from .registry import CapabilityRegistry
 
 
@@ -28,14 +28,22 @@ class PolicySnapshot:
 
 
 class PolicyEngine:
-    """Two-stage policy: projection (entitlement) then exact invocation auth."""
+    """Two-stage policy: entitlement projection, then exact invocation auth."""
 
-    def __init__(self, registry: CapabilityRegistry, snapshot: PolicySnapshot | None = None) -> None:
+    def __init__(
+        self,
+        registry: CapabilityRegistry,
+        snapshot: PolicySnapshot | None = None,
+    ) -> None:
         self.registry = registry
         self.snapshot = snapshot or PolicySnapshot.create()
+        self.projection = CapabilityProjection(registry)
 
     def project(self, ctx: TaskContext):
         return self.registry.project(ctx)
+
+    def entitlement_revision(self, ctx: TaskContext) -> str:
+        return self.projection.revision(ctx)
 
     def authorize(
         self,
@@ -46,6 +54,7 @@ class PolicyEngine:
         ttl_s: float = 30.0,
     ) -> tuple[PolicyDecision, InvocationToken | None]:
         projected = {descriptor.name for descriptor in self.project(ctx)}
+        entitlement_revision = self.entitlement_revision(ctx)
         if invocation.capability not in projected:
             return PolicyDecision.DENY, None
 
@@ -69,6 +78,7 @@ class PolicyEngine:
             secret=self.snapshot.secret,
             invocation=invocation,
             policy_revision=self.snapshot.revision,
+            entitlement_revision=entitlement_revision,
             expires_at=expires_at,
             confirmation_id=confirmation_id,
         )
@@ -77,6 +87,7 @@ class PolicyEngine:
     def verify_token(
         self,
         *,
+        ctx: TaskContext,
         invocation: Invocation,
         token: InvocationToken,
         confirmation_id: str | None = None,
@@ -86,7 +97,7 @@ class PolicyEngine:
             secret=self.snapshot.secret,
             invocation=invocation,
             policy_revision=self.snapshot.revision,
+            entitlement_revision=self.entitlement_revision(ctx),
             confirmation_id=confirmation_id,
             now=now,
         )
-

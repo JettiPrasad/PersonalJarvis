@@ -125,9 +125,11 @@ class SecureExecutor:
         invocation: Invocation,
         token: InvocationToken,
         confirmation_id: str | None = None,
+        ctx: TaskContext,
     ) -> ExecutionResult:
         """Verify the exact invocation token, then execute the capability."""
         self.policy.verify_token(
+            ctx=ctx,
             invocation=invocation,
             token=token,
             confirmation_id=confirmation_id,

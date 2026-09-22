@@ -38,3 +38,8 @@ __all__ = [
     "build_default_registry",
     "deep_freeze",
 ]
+
+from .audit import AuditIntegrityError, VikiAuditLedger
+from .projection import CapabilityProjection
+
+__all__ += ["AuditIntegrityError", "VikiAuditLedger", "CapabilityProjection"]

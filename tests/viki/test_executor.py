@@ -53,7 +53,7 @@ def test_read_is_bound_to_authorized_object(tmp_path: Path) -> None:
     assert token is not None
     path.write_text("second", encoding="utf-8")
     with pytest.raises(ExecutionError):
-        executor.execute(invocation=bound, token=token)
+        executor.execute(invocation=bound, token=token, ctx=ctx)
 
 
 def test_read_returns_verified_content(tmp_path: Path) -> None:
@@ -63,7 +63,7 @@ def test_read_returns_verified_content(tmp_path: Path) -> None:
     bound = executor.bind(invoke(ctx, CapabilityName.FILESYSTEM_READ_FILE, ReadFileArgs(path="note.txt")))
     _, token = executor.authorize(ctx=ctx, invocation=bound)
     assert token is not None
-    result = executor.execute(invocation=bound, token=token)
+    result = executor.execute(invocation=bound, token=token, ctx=ctx)
     assert result.success is True
     assert result.verified is True
     assert result.output == "hello"
@@ -83,7 +83,7 @@ def test_confirmed_write_is_verified(tmp_path: Path) -> None:
     decision, token = executor.authorize(ctx=ctx, invocation=bound, confirmation_id="c1")
     assert decision.value == "confirm"
     assert token is not None
-    result = executor.execute(invocation=bound, token=token, confirmation_id="c1")
+    result = executor.execute(invocation=bound, token=token, confirmation_id="c1", ctx=ctx)
     assert result.success is True
     assert result.verified is True
     assert (tmp_path / "new.txt").read_text(encoding="utf-8") == "hello"
@@ -96,7 +96,7 @@ def test_token_cannot_be_reused_for_modified_arguments(tmp_path: Path) -> None:
     _, token = executor.authorize(ctx=ctx, invocation=first, confirmation_id="c1")
     assert token is not None
     with pytest.raises(PermissionError):
-        executor.execute(invocation=second, token=token, confirmation_id="c1")
+        executor.execute(invocation=second, token=token, confirmation_id="c1", ctx=ctx)
 
 
 def test_existing_write_detects_replacement_before_mutation(tmp_path: Path) -> None:
@@ -108,7 +108,7 @@ def test_existing_write_detects_replacement_before_mutation(tmp_path: Path) -> N
     assert token is not None
     path.write_text("replaced", encoding="utf-8")
     with pytest.raises(ExecutionError):
-        executor.execute(invocation=bound, token=token, confirmation_id="c1")
+        executor.execute(invocation=bound, token=token, confirmation_id="c1", ctx=ctx)
     assert path.read_text(encoding="utf-8") == "replaced"
 
 
@@ -121,7 +121,7 @@ def test_existing_write_detects_same_size_content_change(tmp_path: Path) -> None
     assert token is not None
     path.write_text("xyzzy", encoding="utf-8")
     with pytest.raises(ExecutionError):
-        executor.execute(invocation=bound, token=token, confirmation_id="c1")
+        executor.execute(invocation=bound, token=token, confirmation_id="c1", ctx=ctx)
     assert path.read_text(encoding="utf-8") == "xyzzy"
 
 
@@ -143,7 +143,7 @@ def test_run_tests_has_no_shell_escape_surface(tmp_path: Path, monkeypatch: pyte
         return Completed()
 
     monkeypatch.setattr("viki.kernel.executor.subprocess.run", fake_run)
-    result = executor.execute(invocation=invocation, token=token, confirmation_id="c1")
+    result = executor.execute(invocation=invocation, token=token, confirmation_id="c1", ctx=ctx)
     assert result.success is True
     assert observed["shell"] is False
     assert observed["command"] == [sys.executable, "-m", "pytest", "-q", "tests/unit"]
@@ -163,6 +163,6 @@ def test_status_needs_no_workspace(tmp_path: Path) -> None:
     )
     _, token = executor.authorize(ctx=ctx, invocation=invocation)
     assert token is not None
-    result = executor.execute(invocation=invocation, token=token)
+    result = executor.execute(invocation=invocation, token=token, ctx=ctx)
     assert result.success is True
     assert "python=" in result.output
