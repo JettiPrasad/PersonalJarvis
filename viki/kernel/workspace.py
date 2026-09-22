@@ -193,7 +193,10 @@ class WorkspaceResolver:
 
             if sys.platform == "win32":
                 try:
-                    attrs = ctypes.windll.kernel32.GetFileAttributesW(str(current))
+                    get_attrs = ctypes.windll.kernel32.GetFileAttributesW
+                    get_attrs.argtypes = [ctypes.c_wchar_p]
+                    get_attrs.restype = ctypes.c_uint32
+                    attrs = get_attrs(str(current))
                     if attrs != 0xFFFFFFFF and attrs & 0x0400:
                         raise WorkspacePathError(
                             "Windows reparse-point traversal is not permitted"

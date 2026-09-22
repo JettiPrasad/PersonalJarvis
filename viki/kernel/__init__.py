@@ -1,10 +1,6 @@
-"""Authoritative VIKI policy-kernel primitives.
+"""Authoritative VIKI policy-kernel primitives."""
 
-Phase 1 is intentionally standalone: no changes to PersonalJarvis execution
-paths are made yet. The kernel is tested before it is inserted between the
-planner and existing executors.
-"""
-
+from .executor import ExecutionError, ExecutionResult, SecureExecutor
 from .immutable import deep_freeze
 from .models import (
     CapabilityName,
@@ -12,6 +8,7 @@ from .models import (
     Identity,
     Invocation,
     InvocationToken,
+    ObjectBinding,
     PolicyDecision,
     TaskContext,
     UserMode,
@@ -25,16 +22,19 @@ __all__ = [
     "CapabilityName",
     "CapabilityRegistry",
     "DataClass",
+    "ExecutionError",
+    "ExecutionResult",
     "Identity",
     "Invocation",
     "InvocationToken",
+    "ObjectBinding",
     "PolicyDecision",
     "PolicyEngine",
     "PolicySnapshot",
+    "SecureExecutor",
     "TaskContext",
     "UserMode",
     "Workspace",
     "build_default_registry",
     "deep_freeze",
 ]
-

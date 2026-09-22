@@ -123,12 +123,24 @@ def digest_invocation(
 
 
 @dataclass(frozen=True, slots=True)
+class ObjectBinding:
+    """Concrete filesystem object facts bound into an authorization token."""
+
+    kind: str
+    st_dev: int
+    st_ino: int
+    size: int
+    sha256: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Invocation:
     capability: CapabilityName
     identity_id: str
     workspace_id: str | None
     args: BaseModel
     input_data_class: DataClass
+    object_binding: ObjectBinding | None = None
 
     @property
     def args_digest(self) -> str:
@@ -164,6 +176,17 @@ class InvocationToken:
             "input_data_class": invocation.input_data_class.value,
             "policy_revision": policy_revision,
             "workspace_id": invocation.workspace_id,
+            "object_binding": (
+                {
+                    "kind": invocation.object_binding.kind,
+                    "st_dev": invocation.object_binding.st_dev,
+                    "st_ino": invocation.object_binding.st_ino,
+                    "size": invocation.object_binding.size,
+                    "sha256": invocation.object_binding.sha256,
+                }
+                if invocation.object_binding is not None
+                else None
+            ),
         }
         raw = canonical_json(payload).encode("utf-8")
         encoded = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
@@ -207,6 +230,19 @@ class InvocationToken:
             raise PermissionError("workspace binding mismatch")
         if payload["input_data_class"] != invocation.input_data_class.value:
             raise PermissionError("data-class binding mismatch")
+        expected_binding = (
+            {
+                "kind": invocation.object_binding.kind,
+                "st_dev": invocation.object_binding.st_dev,
+                "st_ino": invocation.object_binding.st_ino,
+                "size": invocation.object_binding.size,
+                "sha256": invocation.object_binding.sha256,
+            }
+            if invocation.object_binding is not None
+            else None
+        )
+        if payload.get("object_binding") != expected_binding:
+            raise PermissionError("object binding mismatch")
         if payload["args_digest"] != invocation.args_digest:
             raise PermissionError("canonical argument binding mismatch")
 
