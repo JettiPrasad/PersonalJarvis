@@ -33,6 +33,8 @@ from jarvis.core.protocols import (
 )
 from jarvis.core.redact import safe_preview
 
+from jarvis.viki.integration.legacy_guard import VIKI_LEGACY_EXECUTION_BLOCKED, viki_enabled
+
 from .approval import TIMEOUT_REASON, ApprovalWorkflow
 from .approval_surface import (
     CONVERSATIONAL,
@@ -270,6 +272,18 @@ class ToolExecutor:
         cancel_token: CancelToken | None = None,
     ) -> ToolResult:
         tid = trace_id or uuid4()
+
+        if viki_enabled():
+            await self.publish_guard_denied(
+                tool.name,
+                "VIKI is enabled; legacy ToolExecutor execution is disabled.",
+                trace_id=tid,
+            )
+            return ToolResult(
+                success=False,
+                output=None,
+                error=VIKI_LEGACY_EXECUTION_BLOCKED,
+            )
         t_start = time.perf_counter()
 
         if (config_snapshot or {}).get("chat_read_only"):
@@ -556,6 +570,20 @@ class ToolExecutor:
         authorized it. Publishes ``ActionExecuted`` for the audit trail, mirroring
         the normal execute path.
         """
+        if viki_enabled():
+            pending = self._pending_voice.get(trace_id)
+            tool_name = pending[0].name if pending is not None else "<unknown>"
+            await self.publish_guard_denied(
+                tool_name,
+                "VIKI is enabled; legacy ToolExecutor confirmation is disabled.",
+                trace_id=trace_id,
+            )
+            return ToolResult(
+                success=False,
+                output=None,
+                error=VIKI_LEGACY_EXECUTION_BLOCKED,
+            )
+
         pending = self._pending_voice.pop(trace_id, None)
         if pending is None:
             return ToolResult(

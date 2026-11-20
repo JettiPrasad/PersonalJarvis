@@ -1,0 +1,19 @@
+﻿
+jarvis\agent_chat\media.py:149:    def _remember(self, url: str, mime: str) -> str:
+jarvis\agent_chat\media.py:248:            self._resolved[raw] = self._remember(url, mime)
+jarvis\brain\ack_generator.py:650:def _ack_remember(args: Mapping[str, Any], lang: str) -> tuple[str, ...]:
+jarvis\local_models\autostart.py:239:def _remember(task: asyncio.Task[None]) -> asyncio.Task[None]:
+jarvis\local_models\autostart.py:275:    return _remember(asyncio.create_task(_boot(), name="local-models-autostart"))
+jarvis\local_models\autostart.py:304:    return _remember(loop.create_task(_now(), name="local-models-kick"))
+jarvis\local_models\autostart.py:401:    return _remember(loop.create_task(_now(), name="local-models-release"))
+jarvis\memory\wiki\vault_root.py:57:        return _remember(res)
+jarvis\memory\wiki\vault_root.py:62:        return _remember(VaultRootResolution(anchored, "repo_root", False))
+jarvis\memory\wiki\vault_root.py:65:        return _remember(VaultRootResolution(legacy, "legacy_cwd", True))
+jarvis\memory\wiki\vault_root.py:66:    return _remember(
+jarvis\memory\wiki\vault_root.py:71:def _remember(res: VaultRootResolution) -> VaultRootResolution:
+jarvis\society\learning.py:342:        await self._remember(agent, authored.name, slug)
+jarvis\society\learning.py:370:    async def _remember(self, agent: AgentRecord, name: str, slug: str) -> None:
+jarvis\society\roster.py:389:    def _remember(self, agents: list[AgentRecord]) -> None:
+jarvis\society\roster.py:466:            self._remember(agents)
+
+

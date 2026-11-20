@@ -9,15 +9,17 @@ from __future__ import annotations
 import hashlib
 import os
 import platform
+import shutil
 import subprocess
 import sys
+import urllib.parse
+import webbrowser
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Callable, Mapping, Sequence
 
 from .models import (
     CapabilityName,
-    DataClass,
     Invocation,
     InvocationToken,
     ObjectBinding,
@@ -25,7 +27,7 @@ from .models import (
     TaskContext,
 )
 from .policy import PolicyEngine
-from .workspace import WorkspacePathError, WorkspaceResolver
+from .workspace import WorkspaceResolver
 
 
 class ExecutionError(RuntimeError):
@@ -135,17 +137,120 @@ class SecureExecutor:
             confirmation_id=confirmation_id,
         )
 
+        if invocation.capability is CapabilityName.BROWSER_OPEN_URL:
+            return self._open_url(invocation)
+        if invocation.capability is CapabilityName.BROWSER_SEARCH:
+            return self._search_web(invocation)
+        if invocation.capability is CapabilityName.APPLICATION_LAUNCH:
+            return self._launch_application(invocation)
         if invocation.capability is CapabilityName.SYSTEM_GET_STATUS:
             return self._get_status(invocation)
+        if invocation.capability is CapabilityName.SYSTEM_GET_STORAGE:
+            return self._get_storage(invocation)
         if invocation.capability is CapabilityName.FILESYSTEM_LIST_WORKSPACE:
             return self._list_workspace(invocation)
         if invocation.capability is CapabilityName.FILESYSTEM_READ_FILE:
             return self._read_file(invocation)
+        if invocation.capability is CapabilityName.FILESYSTEM_SEARCH:
+            return self._search_workspace(invocation)
+        if invocation.capability is CapabilityName.FILESYSTEM_STAT:
+            return self._stat_path(invocation)
         if invocation.capability is CapabilityName.FILESYSTEM_WRITE_FILE:
             return self._write_file(invocation)
+        if invocation.capability is CapabilityName.DEVELOPER_GIT_STATUS:
+            return self._git_status(invocation)
         if invocation.capability is CapabilityName.DEVELOPER_RUN_TESTS:
             return self._run_tests(invocation)
         raise ExecutionError(f"unsupported VIKI capability: {invocation.capability.value}")
+
+    @staticmethod
+    def _open_url(invocation: Invocation) -> ExecutionResult:
+        url = invocation.args.url
+        if not webbrowser.open(url, new=2):
+            raise ExecutionError("no system browser accepted the URL")
+        return ExecutionResult(
+            capability=invocation.capability,
+            success=True,
+            output=f"Opened {url}",
+            verified=True,
+        )
+
+    @staticmethod
+    def _search_web(invocation: Invocation) -> ExecutionResult:
+        query = invocation.args.query.strip()
+        if not query:
+            raise ExecutionError("search query cannot be empty")
+        url = "https://www.google.com/search?" + urllib.parse.urlencode({"q": query})
+        if not webbrowser.open(url, new=2):
+            raise ExecutionError("no system browser accepted the search")
+        return ExecutionResult(
+            capability=invocation.capability,
+            success=True,
+            output="Opened web search results",
+            verified=True,
+        )
+
+    @staticmethod
+    def _launch_application(invocation: Invocation) -> ExecutionResult:
+        app_id = invocation.args.app_id
+        if os.name == "nt":
+            local_app_data = os.environ.get("LOCALAPPDATA")
+            fixed_candidates = {
+                "chrome": (
+                    Path(os.environ.get("PROGRAMFILES", "C:/Program Files"))
+                    / "Google/Chrome/Application/chrome.exe",
+                    Path(os.environ.get("PROGRAMFILES(X86)", "C:/Program Files (x86)"))
+                    / "Google/Chrome/Application/chrome.exe",
+                    *(
+                        (Path(local_app_data) / "Google/Chrome/Application/chrome.exe",)
+                        if local_app_data
+                        else ()
+                    ),
+                ),
+                "vscode": (
+                    (Path(local_app_data) / "Programs/Microsoft VS Code/Code.exe",)
+                    if local_app_data
+                    else ()
+                ),
+                "notepad": (
+                    Path(os.environ.get("SYSTEMROOT", "C:/Windows"))
+                    / "System32/notepad.exe",
+                ),
+                "vlc": (
+                    Path(os.environ.get("PROGRAMFILES", "C:/Program Files"))
+                    / "VideoLAN/VLC/vlc.exe",
+                ),
+            }
+        else:
+            fixed_candidates = {
+                "chrome": (Path("/usr/bin/google-chrome"), Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")),
+                "vscode": (Path("/usr/bin/code"), Path("/Applications/Visual Studio Code.app/Contents/MacOS/Electron")),
+                "notepad": (),
+                "vlc": (Path("/usr/bin/vlc"), Path("/Applications/VLC.app/Contents/MacOS/VLC")),
+            }
+        executable_path = next(
+            (path for path in fixed_candidates[app_id] if path.is_file()), None
+        )
+        executable = str(executable_path) if executable_path is not None else None
+        if executable is None:
+            raise ExecutionError(f"approved application is not installed: {app_id}")
+        try:
+            subprocess.Popen(
+                [executable],
+                shell=False,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                close_fds=True,
+            )
+        except OSError as exc:
+            raise ExecutionError(f"unable to launch {app_id}: {exc}") from exc
+        return ExecutionResult(
+            capability=invocation.capability,
+            success=True,
+            output=f"Launched {app_id}",
+            verified=True,
+        )
 
     @staticmethod
     def _invocation_path(invocation: Invocation) -> str:
@@ -183,6 +288,19 @@ class SecureExecutor:
             output=(
                 f"python={platform.python_version()} platform={platform.system()} "
                 f"workspace={invocation.workspace_id or 'none'}"
+            ),
+            verified=True,
+        )
+
+    def _get_storage(self, invocation: Invocation) -> ExecutionResult:
+        usage = shutil.disk_usage(self.resolver.root)
+        gib = 1024**3
+        return ExecutionResult(
+            capability=invocation.capability,
+            success=True,
+            output=(
+                f"workspace_volume total_gib={usage.total / gib:.2f} "
+                f"used_gib={usage.used / gib:.2f} free_gib={usage.free / gib:.2f}"
             ),
             verified=True,
         )
@@ -250,6 +368,55 @@ class SecureExecutor:
                     os.close(fd)
                 except OSError:
                     pass
+
+    def _search_workspace(self, invocation: Invocation) -> ExecutionResult:
+        args = invocation.args
+        start = self.resolver.resolve(args.path, require_exists=True).absolute_path
+        if not start.is_dir():
+            raise ExecutionError("search root is not a directory")
+        needle = args.query.casefold()
+        matches: list[str] = []
+        visited = 0
+        truncated = False
+        for current, dirs, files in os.walk(start, followlinks=False):
+            dirs[:] = sorted(
+                name for name in dirs if not (Path(current) / name).is_symlink()
+            )
+            visited += len(dirs) + len(files)
+            if visited > 10_000:
+                truncated = True
+                break
+            for name in (*dirs, *files):
+                if needle in name.casefold():
+                    path = (Path(current) / name).relative_to(self.resolver.root)
+                    matches.append(path.as_posix())
+                    if len(matches) >= 100:
+                        truncated = True
+                        break
+            if truncated:
+                break
+        output = "\n".join(matches)
+        if truncated:
+            output += "\n[truncated]" if output else "[truncated]"
+        return ExecutionResult(
+            capability=invocation.capability,
+            success=True,
+            output=output,
+            relative_path=args.path,
+            verified=True,
+        )
+
+    def _stat_path(self, invocation: Invocation) -> ExecutionResult:
+        resolved = self.resolver.resolve(invocation.args.path, require_exists=True)
+        stat = resolved.absolute_path.stat()
+        kind = "directory" if resolved.absolute_path.is_dir() else "file"
+        return ExecutionResult(
+            capability=invocation.capability,
+            success=True,
+            output=f"type={kind} size={stat.st_size} modified_ns={stat.st_mtime_ns}",
+            relative_path=resolved.relative_path,
+            verified=True,
+        )
 
     def _write_file(self, invocation: Invocation) -> ExecutionResult:
         args = invocation.args
@@ -347,6 +514,32 @@ class SecureExecutor:
             output=output,
             exit_code=completed.returncode,
             relative_path=target,
+            verified=completed.returncode == 0,
+        )
+
+    def _git_status(self, invocation: Invocation) -> ExecutionResult:
+        try:
+            completed = subprocess.run(
+                ["git", "status", "--short", "--branch"],
+                cwd=str(self.resolver.root),
+                shell=False,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=self._process_environment(),
+                timeout=10,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise ExecutionError(f"unable to read git status: {exc}") from exc
+        output = ((completed.stdout or "") + (completed.stderr or ""))[: self.MAX_PROCESS_OUTPUT]
+        return ExecutionResult(
+            capability=invocation.capability,
+            success=completed.returncode == 0,
+            output=output,
+            exit_code=completed.returncode,
             verified=completed.returncode == 0,
         )
 

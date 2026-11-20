@@ -146,6 +146,22 @@ def test_creates_soll_block_if_missing(  # i18n-allow
     assert soll["brain.providers.claude-api"]["deep_model"] == "claude-opus-4-8"  # i18n-allow
 
 
+def test_fast_model_is_written_and_synced_to_drift_baseline(
+    sample_toml: Path, sample_soll: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(config_writer, "_config_soll_path", lambda: sample_soll)
+    monkeypatch.setattr(config_writer, "_set_user_env_var", lambda name, value: None)
+
+    receipt = config_writer.set_brain_provider_model(
+        "ollama", fast_model="qwen3:1.7b", path=sample_toml
+    )
+
+    assert receipt.baseline_ok is True
+    assert 'fast_model = "qwen3:1.7b"' in sample_toml.read_text(encoding="utf-8")
+    soll = json.loads(sample_soll.read_text(encoding="utf-8"))
+    assert soll["brain.providers.ollama"]["fast_model"] == "qwen3:1.7b"
+
+
 def test_missing_config_soll_does_not_break_toml(  # i18n-allow
     sample_toml: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

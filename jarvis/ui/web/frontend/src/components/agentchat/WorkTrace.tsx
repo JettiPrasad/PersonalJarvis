@@ -386,7 +386,8 @@ export function TurnTrace({ turn, ...props }: { turn: TurnItem; onDecide?: Decid
   const answered = turn.blocks.some(block => block.kind === "text" && block.text.trim());
   return <WorkTrace {...props} blocks={turn.blocks} status={turn.status} startedMs={turn.startedMs} durationMs={turn.durationMs} error={turn.error}
     completionLabel={!answered ? t("agent_chat.turn_no_answer") : undefined}
-    receipt={tokens !== null && tokens > 0 || turn.costUsd !== null && turn.costUsd > 0 ? <>
+    receipt={tokens !== null && tokens > 0 || turn.costUsd !== null && turn.costUsd > 0 || turn.thinkingEnabled !== null ? <>
+      {turn.thinkingEnabled !== null ? <span>{t(turn.thinkingEnabled ? "agent_chat.thinking_on" : "agent_chat.thinking_off")}</span> : null}
       {tokens !== null && tokens > 0 ? <span aria-live="off" className="tabular-nums">{formatTokens(tokens)} {t("agent_chat.tokens")}</span> : null}
       {turn.costUsd !== null && turn.costUsd > 0 ? <span className="tabular-nums">${turn.costUsd.toFixed(4)}</span> : null}
     </> : undefined} />;

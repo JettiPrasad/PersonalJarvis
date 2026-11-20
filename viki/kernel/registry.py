@@ -2,24 +2,30 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Generic, TypeVar
+from typing import Generic, TypeVar
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel
 
 from .models import (
+    ApplicationLaunchArgs,
+    BrowserSearchArgs,
     CapabilityName,
-    DataClass,
     GetStatusArgs,
-    Identity,
+    Invocation,
     ListWorkspaceArgs,
+    OpenUrlArgs,
+    PolicyDecision,
     ReadFileArgs,
     RunTestsArgs,
+    SearchWorkspaceArgs,
+    StatPathArgs,
     TaskContext,
     UserMode,
     WriteFileArgs,
 )
-
 
 ArgsT = TypeVar("ArgsT", bound=BaseModel)
 
@@ -30,8 +36,15 @@ class CapabilityDescriptor(Generic[ArgsT]):
     args_model: type[ArgsT]
     description: str
     available_when: Callable[[TaskContext], bool]
-    default_decision: str
+    default_decision: PolicyDecision
     verifier: object
+    family: str = ""
+    policy_category: str = ""
+    executor: str = ""
+    audit_fields: tuple[str, ...] = ()
+    decision_for_args: Callable[[Invocation], PolicyDecision] | None = None
+    terminal_on_success: bool = False
+    success_response: Callable[[ArgsT, str], str] | None = None
 
 
 class CapabilityRegistry:
@@ -74,8 +87,59 @@ def _workspace_edit(ctx: TaskContext) -> bool:
     return ctx.workspace is not None and ctx.mode is UserMode.EDIT_WORKSPACE
 
 
+def _workspace_observe(ctx: TaskContext) -> bool:
+    return ctx.workspace is not None
+
+
 def _status_available(_: TaskContext) -> bool:
     return True
+
+
+def _available_in_observe(_: TaskContext) -> bool:
+    return True
+
+
+def _write_file_decision(invocation: Invocation) -> PolicyDecision:
+    if not invocation.args.overwrite and invocation.object_binding is not None:
+        return PolicyDecision.BLOCK
+    if invocation.args.overwrite and invocation.object_binding is not None:
+        return PolicyDecision.STRONG_CONFIRM
+    return PolicyDecision.CONFIRM
+
+
+def _open_url_success(args: OpenUrlArgs, _output: str) -> str:
+    host = (urlsplit(args.url).hostname or "page").lower().removeprefix("www.")
+    if host == "youtube.com" or host.endswith(".youtube.com") or host == "youtu.be":
+        host = "YouTube"
+    return f"Opened {host}."
+
+
+def _launch_application_success(args: ApplicationLaunchArgs, _output: str) -> str:
+    labels = {
+        "chrome": "Chrome",
+        "vscode": "VS Code",
+        "notepad": "Notepad",
+        "vlc": "VLC",
+    }
+    return f"Opened {labels[args.app_id]}."
+
+
+def _browser_search_success(_args: BrowserSearchArgs, _output: str) -> str:
+    return "Opened web search results."
+
+
+def _storage_success(_args: GetStatusArgs, output: str) -> str:
+    metrics = dict(
+        field.split("=", 1)
+        for field in output.split()
+        if "=" in field
+    )
+    if not all(key in metrics for key in ("total_gib", "used_gib", "free_gib")):
+        return f"Storage check completed: {output}"
+    return (
+        f"Storage: {metrics['used_gib']} GiB used of {metrics['total_gib']} GiB; "
+        f"{metrics['free_gib']} GiB free."
+    )
 
 
 def build_default_registry() -> CapabilityRegistry:
@@ -83,12 +147,78 @@ def build_default_registry() -> CapabilityRegistry:
 
     registry.register(
         CapabilityDescriptor(
+            name=CapabilityName.BROWSER_OPEN_URL,
+            args_model=OpenUrlArgs,
+            description="Open a validated http(s) URL in the system browser.",
+            available_when=_available_in_observe,
+            default_decision=PolicyDecision.ALLOW,
+            verifier=_Verifier(),
+            family="browser",
+            policy_category="web_navigation",
+            executor="browser.open_url",
+            audit_fields=("url",),
+            terminal_on_success=True,
+            success_response=_open_url_success,
+        )
+    )
+    registry.register(
+        CapabilityDescriptor(
+            name=CapabilityName.BROWSER_SEARCH,
+            args_model=BrowserSearchArgs,
+            description="Search the web using the configured system browser.",
+            available_when=_available_in_observe,
+            default_decision=PolicyDecision.ALLOW,
+            verifier=_Verifier(),
+            family="browser",
+            policy_category="web_search",
+            executor="browser.search",
+            audit_fields=("query",),
+            terminal_on_success=True,
+            success_response=_browser_search_success,
+        )
+    )
+    registry.register(
+        CapabilityDescriptor(
+            name=CapabilityName.APPLICATION_LAUNCH,
+            args_model=ApplicationLaunchArgs,
+            description="Launch one of the approved local applications by identifier.",
+            available_when=_available_in_observe,
+            default_decision=PolicyDecision.ALLOW,
+            verifier=_Verifier(),
+            family="application",
+            policy_category="application_launch",
+            executor="application.launch",
+            audit_fields=("app_id",),
+            terminal_on_success=True,
+            success_response=_launch_application_success,
+        )
+    )
+    registry.register(
+        CapabilityDescriptor(
             name=CapabilityName.SYSTEM_GET_STATUS,
             args_model=GetStatusArgs,
             description="Read bounded PersonalJarvis/VIKI runtime status.",
             available_when=_status_available,
-            default_decision="allow",
+            default_decision=PolicyDecision.ALLOW,
             verifier=_Verifier(),
+            family="system",
+            policy_category="read_only",
+            executor="system.get_status",
+        )
+    )
+    registry.register(
+        CapabilityDescriptor(
+            name=CapabilityName.SYSTEM_GET_STORAGE,
+            args_model=GetStatusArgs,
+            description="Read storage capacity for the authorized workspace volume.",
+            available_when=_status_available,
+            default_decision=PolicyDecision.ALLOW,
+            verifier=_Verifier(),
+            family="system",
+            policy_category="read_only",
+            executor="system.get_storage",
+            terminal_on_success=True,
+            success_response=_storage_success,
         )
     )
     registry.register(
@@ -97,8 +227,12 @@ def build_default_registry() -> CapabilityRegistry:
             args_model=ListWorkspaceArgs,
             description="List entries below the current authorized workspace.",
             available_when=_workspace_required,
-            default_decision="allow",
+            default_decision=PolicyDecision.ALLOW,
             verifier=_Verifier(),
+            family="filesystem",
+            policy_category="read_only",
+            executor="filesystem.list_workspace",
+            audit_fields=("path",),
         )
     )
     registry.register(
@@ -107,8 +241,40 @@ def build_default_registry() -> CapabilityRegistry:
             args_model=ReadFileArgs,
             description="Read a bounded file from the current authorized workspace.",
             available_when=_workspace_required,
-            default_decision="allow",
+            default_decision=PolicyDecision.ALLOW,
             verifier=_Verifier(),
+            family="filesystem",
+            policy_category="read_only",
+            executor="filesystem.read_file",
+            audit_fields=("path",),
+        )
+    )
+    registry.register(
+        CapabilityDescriptor(
+            name=CapabilityName.FILESYSTEM_SEARCH,
+            args_model=SearchWorkspaceArgs,
+            description="Search workspace file and directory names for a bounded query.",
+            available_when=_workspace_required,
+            default_decision=PolicyDecision.ALLOW,
+            verifier=_Verifier(),
+            family="filesystem",
+            policy_category="read_only",
+            executor="filesystem.search",
+            audit_fields=("query", "path"),
+        )
+    )
+    registry.register(
+        CapabilityDescriptor(
+            name=CapabilityName.FILESYSTEM_STAT,
+            args_model=StatPathArgs,
+            description="Read metadata for one path inside the current workspace.",
+            available_when=_workspace_required,
+            default_decision=PolicyDecision.ALLOW,
+            verifier=_Verifier(),
+            family="filesystem",
+            policy_category="read_only",
+            executor="filesystem.stat",
+            audit_fields=("path",),
         )
     )
     registry.register(
@@ -117,8 +283,26 @@ def build_default_registry() -> CapabilityRegistry:
             args_model=WriteFileArgs,
             description="Write one explicitly addressed file in the current workspace.",
             available_when=_workspace_edit,
-            default_decision="confirm",
+            default_decision=PolicyDecision.CONFIRM,
             verifier=_Verifier(),
+            family="filesystem",
+            policy_category="modify",
+            executor="filesystem.write_file",
+            audit_fields=("path",),
+            decision_for_args=_write_file_decision,
+        )
+    )
+    registry.register(
+        CapabilityDescriptor(
+            name=CapabilityName.DEVELOPER_GIT_STATUS,
+            args_model=GetStatusArgs,
+            description="Read bounded git status for the authorized workspace.",
+            available_when=_workspace_observe,
+            default_decision=PolicyDecision.ALLOW,
+            verifier=_Verifier(),
+            family="developer",
+            policy_category="read_only",
+            executor="developer.git_status",
         )
     )
     registry.register(
@@ -127,8 +311,12 @@ def build_default_registry() -> CapabilityRegistry:
             args_model=RunTestsArgs,
             description="Run a bounded predefined test suite without an arbitrary shell command.",
             available_when=_workspace_edit,
-            default_decision="confirm",
+            default_decision=PolicyDecision.CONFIRM,
             verifier=_Verifier(),
+            family="developer",
+            policy_category="approved_tests",
+            executor="developer.run_tests",
+            audit_fields=("suite", "path"),
         )
     )
     return registry

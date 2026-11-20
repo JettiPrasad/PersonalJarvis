@@ -1,0 +1,120 @@
+﻿"""Learn reusable procedures in each agent's private namespace.
+
+Generated and revised SKILL.md files remain drafts (AP-15). An agent may
+consult its private procedural notes when a current task calls for them;
+reading a draft grants no authority and does not activate registry triggers.
+Every resulting action still needs its own normal tool permission. Global
+promotion also creates a draft. Revisions preserve their slug and retain a
+recoverable previous version.
+
+Review runs after completion, off the response path. Failures retain the
+durable review receipt for a later attempt.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import shutil
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Final
+
+from jarvis.core.protocols import ToolResult
+
+from .events import MsgType, SocietyEnvelope, now_ms
+from .failure_reasons import FailureReason, retry_action
+from .roster import AgentRecord, AgentState
+
+log = logging.getLogger(__name__)
+
+__all__ = [
+    "RUN_SKILL_TOOL_NAME",
+    "AgentSkills",
+    "LearningPass",
+    "RunLearnedSkillTool",
+    "TurnDigest",
+    "should_learn",
+]
+
+RUN_SKILL_TOOL_NAME: Final[str] = "society_run_skill"
+DEFAULT_DAILY_CAP: Final[int] = 3
+MIN_TOOL_STEPS: Final[int] = 2
+_META_PREFIX: Final[str] = "learn:"
+_DIGEST_CHARS: Final[int] = 4_000
+
+
+@dataclass(slots=True)
+class TurnDigest:
+    """What the learner sees of a finished turn â€” names and summaries, never
+    raw tool output (web content stays out of skills)."""
+
+    task: str
+    final_text: str
+    tool_steps: list[str] = field(default_factory=list)
+    status: str = "done"
+    origin: str = "agent"  # agent | web
+
+    def render(self) -> str:
+        steps = "\n".join(f"- {s}" for s in self.tool_steps[:30]) or "- (no tool steps)"
+        text = (
+            f"Task:\n{self.task.strip()}\n\nTool steps taken:\n{steps}\n\n"
+            f"Outcome:\n{self.final_text.strip()}"
+        )
+        return text[:_DIGEST_CHARS]
+
+
+def should_learn(digest: TurnDigest, *, min_steps: int = MIN_TOOL_STEPS) -> bool:
+    """Deterministic pre-filter before any model call: only finished turns
+    with a real procedure (enough tool steps) are worth a skill."""
+    if digest.status != "done":
+        return False
+    if len(digest.tool_steps) < min_steps:
+        return False
+    return bool(digest.task.strip()) and bool(digest.final_text.strip())
+
+
+def _day_key(agent_id: str, now: int | None = None) -> str:
+    day = datetime.fromtimestamp((now or now_ms()) / 1000, tz=UTC).date().isoformat()
+    return f"{_META_PREFIX}{agent_id}:{day}"
+
+
+class AgentSkills:
+    """One agent's private skill namespace and its registry (lazy, no watcher)."""
+
+    def __init__(self, data_dir: Path, agent_id: str) -> None:
+        from .experience import agent_directory
+
+        self.agent_id = agent_id
+        self.root = agent_directory(data_dir, agent_id) / "skills"
+        self._registry: Any | None = None
+
+    @property
+    def registry(self) -> Any:
+        from .experience import reject_link
+
+        reject_link(self.root)
+        if self._registry is None:
+            from jarvis.skills.registry import SkillRegistry
+
+            self.root.mkdir(parents=True, exist_ok=True)
+            self._registry = SkillRegistry(self.root, bus=None)
+            self._registry.reload_sync()
+        return self._registry
+
+    def reload(self) -> None:
+        if self._registry is not None:
+            self._registry.reload_sync()
+
+    def list_active(self) -> list[Any]:
+        try:
+            return list(self.registry.list_active())
+        except Exception:  # noqa: BLE001 â€” a broken skill folder costs the listing only
+            log.warning("society skills: registry for %s unreadable", self.agent_id, exc_info=True)
+            return []
+
+    def get(self, slug: str) -> Any | None:
+        try:
+            skill = self.registry.resolve(slug)

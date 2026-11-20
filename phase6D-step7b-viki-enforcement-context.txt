@@ -1,0 +1,934 @@
+﻿
+> jarvis\safety\tool_executor.py:1:"""ToolExecutor: orchestrates risk-eval → plausibility → approval → execute → event log.
+  jarvis\safety\tool_executor.py:2:
+  jarvis\safety\tool_executor.py:3:The only authorized entry point for tool calls. Calling `Tool.execute()`
+  jarvis\safety\tool_executor.py:4:directly bypasses safety — that is a bug.
+  jarvis\safety\tool_executor.py:5:
+  jarvis\safety\tool_executor.py:6:Phase 4 (persona mandate): a plausibility check runs before every approval
+  jarvis\safety\tool_executor.py:7:decision. If the voice pipeline has registered a ``plausibility_context_fn``,
+  jarvis\safety\tool_executor.py:8:the executor fetches transcript confidence + wake age and decides whether
+  jarvis\safety\tool_executor.py:9:``ask``/``monitor`` tools need an extra confirmation (see
+  jarvis\safety\tool_executor.py:10:``jarvis.brain.plausibility``).
+  jarvis\safety\tool_executor.py:11:"""
+  jarvis\safety\tool_executor.py:12:from __future__ import annotations
+  jarvis\safety\tool_executor.py:13:
+  jarvis\safety\tool_executor.py:14:import logging
+  jarvis\safety\tool_executor.py:15:import time
+  jarvis\safety\tool_executor.py:16:from collections.abc import Callable
+  jarvis\safety\tool_executor.py:17:from typing import TYPE_CHECKING, Any
+  jarvis\safety\tool_executor.py:18:from uuid import UUID, uuid4
+  jarvis\safety\tool_executor.py:19:
+  jarvis\safety\tool_executor.py:20:from jarvis.core.bus import EventBus
+  jarvis\safety\tool_executor.py:21:from jarvis.core.events import (
+  jarvis\safety\tool_executor.py:82:# ``None`` returns the executor behaves as before (no plausibility check).
+  jarvis\safety\tool_executor.py:83:PlausibilityContextFn = Callable[[], "tuple[Transcript | None, float | None]"]
+  jarvis\safety\tool_executor.py:84:
+  jarvis\safety\tool_executor.py:85:
+  jarvis\safety\tool_executor.py:86:def _optional_string(value: Any) -> str | None:
+  jarvis\safety\tool_executor.py:87:    """Normalize optional correlation metadata without inventing identifiers."""
+  jarvis\safety\tool_executor.py:88:    if value is None:
+  jarvis\safety\tool_executor.py:89:        return None
+  jarvis\safety\tool_executor.py:90:    normalized = str(value).strip()
+  jarvis\safety\tool_executor.py:91:    return normalized or None
+  jarvis\safety\tool_executor.py:92:
+  jarvis\safety\tool_executor.py:93:
+> jarvis\safety\tool_executor.py:94:class ToolExecutor:
+  jarvis\safety\tool_executor.py:95:    """Pipeline: evaluate → (plausibility) → (approve) → execute → log."""
+  jarvis\safety\tool_executor.py:96:
+  jarvis\safety\tool_executor.py:97:    def __init__(
+  jarvis\safety\tool_executor.py:98:        self,
+  jarvis\safety\tool_executor.py:99:        bus: EventBus,
+  jarvis\safety\tool_executor.py:100:        evaluator: RiskTierEvaluator,
+  jarvis\safety\tool_executor.py:101:        approval: ApprovalWorkflow,
+  jarvis\safety\tool_executor.py:102:        *,
+  jarvis\safety\tool_executor.py:103:        default_timeout_s: float = 60.0,
+  jarvis\safety\tool_executor.py:104:        plausibility_config: BrainPlausibilityConfig | None = None,
+  jarvis\safety\tool_executor.py:105:        plausibility_context_fn: PlausibilityContextFn | None = None,
+  jarvis\safety\tool_executor.py:106:    ) -> None:
+  jarvis\safety\tool_executor.py:107:        self._bus = bus
+  jarvis\safety\tool_executor.py:108:        self._evaluator = evaluator
+  jarvis\safety\tool_executor.py:109:        self._approval = approval
+  jarvis\safety\tool_executor.py:110:        self._default_timeout_s = default_timeout_s
+  jarvis\safety\tool_executor.py:111:        self._plausibility_config = plausibility_config
+  jarvis\safety\tool_executor.py:112:        self._plausibility_context_fn = plausibility_context_fn
+  jarvis\safety\tool_executor.py:113:        # Two-turn voice/chat confirmation: actions deferred by ``execute`` on a
+  jarvis\safety\tool_executor.py:114:        # conversational turn, keyed by trace_id, awaiting an ``execute_confirmed``
+  jarvis\safety\tool_executor.py:129:        try:
+  jarvis\safety\tool_executor.py:130:            asked = float(raw)
+  jarvis\safety\tool_executor.py:131:        except (TypeError, ValueError):
+  jarvis\safety\tool_executor.py:132:            return self._default_timeout_s
+  jarvis\safety\tool_executor.py:133:        return max(self._default_timeout_s, min(asked, self.MAX_APPROVAL_TIMEOUT_S))
+  jarvis\safety\tool_executor.py:134:
+  jarvis\safety\tool_executor.py:135:    def set_plausibility_context_fn(
+  jarvis\safety\tool_executor.py:136:        self, fn: PlausibilityContextFn | None,
+  jarvis\safety\tool_executor.py:137:    ) -> None:
+  jarvis\safety\tool_executor.py:138:        """Late registration of the plausibility-context provider.
+  jarvis\safety\tool_executor.py:139:
+  jarvis\safety\tool_executor.py:140:        The voice pipeline calls this after its own ``run()`` setup, because
+> jarvis\safety\tool_executor.py:141:        the ToolExecutor is built earlier in the bootstrap order than
+  jarvis\safety\tool_executor.py:142:        the pipeline. Idempotent — ``None`` resets the hook.
+  jarvis\safety\tool_executor.py:143:        """
+  jarvis\safety\tool_executor.py:144:        self._plausibility_context_fn = fn
+  jarvis\safety\tool_executor.py:145:
+  jarvis\safety\tool_executor.py:146:    def _evaluate_plausibility(
+  jarvis\safety\tool_executor.py:147:        self,
+  jarvis\safety\tool_executor.py:148:        tool: Tool,
+  jarvis\safety\tool_executor.py:149:        decision: Any,
+  jarvis\safety\tool_executor.py:150:    ) -> PlausibilityDecision | None:
+  jarvis\safety\tool_executor.py:151:        """Fetches the current plausibility context and checks it.
+  jarvis\safety\tool_executor.py:152:
+  jarvis\safety\tool_executor.py:153:        Returns ``None`` if no context provider is registered, or the
+  jarvis\safety\tool_executor.py:154:        tool was downgraded to ``safe`` via whitelist — whitelist logic
+  jarvis\safety\tool_executor.py:155:        is sacred (mandate: "whitelist-downgraded tools keep running
+  jarvis\safety\tool_executor.py:156:        without a plausibility check").
+  jarvis\safety\tool_executor.py:157:        """
+  jarvis\safety\tool_executor.py:158:        if self._plausibility_context_fn is None:
+  jarvis\safety\tool_executor.py:159:            return None
+  jarvis\safety\tool_executor.py:160:        # Whitelist downgrade: skip plausibility.
+  jarvis\safety\tool_executor.py:161:        if decision.approved_by == "whitelist":
+  jarvis\brain\manager.py:76:)
+  jarvis\brain\manager.py:77:from jarvis.brain.turn_override import TurnOverride
+  jarvis\brain\manager.py:78:from jarvis.core.redact import safe_preview
+  jarvis\brain\manager.py:79:from jarvis.core.response_style import CONVERSATIONAL_RESPONSE_STYLE
+  jarvis\brain\manager.py:80:from jarvis.core.turn_language import (
+  jarvis\brain\manager.py:81:    DEFAULT_LOCALE,
+  jarvis\brain\manager.py:82:    detect_text_language,
+  jarvis\brain\manager.py:83:    resolve_output_language,
+  jarvis\brain\manager.py:84:    resolve_turn_language,
+  jarvis\brain\manager.py:85:)
+  jarvis\brain\manager.py:86:from jarvis.memory import CoreMemory, PersonStore, RecallStore, Soul, UserProfile
+  jarvis\brain\manager.py:87:from jarvis.memory.curator import Curator
+> jarvis\brain\manager.py:88:from jarvis.safety.tool_executor import ToolExecutor
+  jarvis\brain\manager.py:89:from jarvis.voice.action_phrases import (
+  jarvis\brain\manager.py:90:    CU_CANCEL_EXIT_CODE,
+  jarvis\brain\manager.py:91:    CU_TOOL_OUTCOME_LAYER,
+  jarvis\brain\manager.py:92:    OUTPUT_LANGUAGE_ENV_KEY,
+  jarvis\brain\manager.py:93:    action_phrase,
+  jarvis\brain\manager.py:94:    cu_failure_readback,
+  jarvis\brain\manager.py:95:    cu_success_readback,
+  jarvis\brain\manager.py:96:    extract_speakable_reason,
+  jarvis\brain\manager.py:97:    localize_failure_reason,
+  jarvis\brain\manager.py:98:)
+  jarvis\brain\manager.py:99:from jarvis.voice.contextual_readback import render_readback
+  jarvis\brain\manager.py:100:
+  jarvis\brain\manager.py:101:from .action_honesty import replace_unbacked_action_claim
+  jarvis\brain\manager.py:102:from .assistant_name import (
+  jarvis\brain\manager.py:103:    DEFAULT_ASSISTANT_NAME,
+  jarvis\brain\manager.py:104:    resolve_assistant_name,
+  jarvis\brain\manager.py:105:)
+  jarvis\brain\manager.py:106:from .dispatcher import BrainDispatcher
+  jarvis\brain\manager.py:107:from .evidence_gate import live_surface_covers
+  jarvis\brain\manager.py:108:from .intent_router import RoutingDecision, classify
+  jarvis\brain\manager.py:2697:class BrainManager:
+  jarvis\brain\manager.py:2698:    """Top-level orchestrator with intent router and smart fallback."""
+  jarvis\brain\manager.py:2699:
+  jarvis\brain\manager.py:2700:    def __init__(
+  jarvis\brain\manager.py:2701:        self,
+  jarvis\brain\manager.py:2702:        config: JarvisConfig,
+  jarvis\brain\manager.py:2703:        bus: EventBus,
+  jarvis\brain\manager.py:2704:        *,
+  jarvis\brain\manager.py:2705:        core_memory: CoreMemory | None = None,
+  jarvis\brain\manager.py:2706:        recall: RecallStore | None = None,
+  jarvis\brain\manager.py:2707:        tools: dict[str, Tool] | None = None,
+  jarvis\brain\manager.py:2708:        local_action_tools: dict[str, Tool] | None = None,
+> jarvis\brain\manager.py:2709:        tool_executor: ToolExecutor | None = None,
+  jarvis\brain\manager.py:2710:        system_prompt_extra: str = "",
+  jarvis\brain\manager.py:2711:        user_profile: UserProfile | None = None,
+  jarvis\brain\manager.py:2712:        soul: Soul | None = None,
+  jarvis\brain\manager.py:2713:        people: PersonStore | None = None,
+  jarvis\brain\manager.py:2714:        curator: Curator | None = None,
+  jarvis\brain\manager.py:2715:        cost_meter: "CostMeterLike | None" = None,  # noqa: UP037
+  jarvis\brain\manager.py:2716:        awareness_manager: "AwarenessManager | None" = None,  # noqa: UP037
+  jarvis\brain\manager.py:2717:        wiki_injector: "WikiContextInjector | None" = None,  # noqa: UP037
+  jarvis\brain\manager.py:2718:        contacts: Any = None,
+  jarvis\brain\manager.py:2719:        readback_composer: "ReadbackComposer | None" = None,  # noqa: UP037
+  jarvis\brain\manager.py:2720:    ) -> None:
+  jarvis\brain\manager.py:2721:        self._config = config
+  jarvis\brain\manager.py:2722:        self._bus = bus
+  jarvis\brain\manager.py:2723:        # User-facing reply-language pin. "auto" mirrors the user's input
+  jarvis\brain\manager.py:2724:        # language (DE/EN/ES); a pinned code forces that language for every
+  jarvis\brain\manager.py:2725:        # reply (desktop "Languages" view). Consumed by
+  jarvis\brain\manager.py:2726:        # _reply_language_directive(); mutated live via set_reply_language().
+  jarvis\brain\manager.py:2727:        self._reply_language: str = normalize_reply_language(
+  jarvis\brain\manager.py:2728:            getattr(getattr(config, "brain", None), "reply_language", None)
+  jarvis\brain\manager.py:2729:        )
+  jarvis\brain\manager.py:2730:        self._core_memory = core_memory
+  jarvis\brain\manager.py:2731:        self._recall = recall
+  jarvis\brain\manager.py:2732:        self._tools = tools or {}
+  jarvis\brain\manager.py:2733:        self._local_action_tools = dict(local_action_tools or {})
+  jarvis\brain\manager.py:2734:        self._tool_executor = tool_executor
+  jarvis\brain\manager.py:2735:
+> jarvis\brain\manager.py:2736:        # Phase 6D: opt-in production VIKI runtime. Keep the VIKI import
+  jarvis\brain\manager.py:2737:        # off the normal boot path and fail closed when explicitly enabled.
+> jarvis\brain\manager.py:2738:        self._viki_runtime = None
+> jarvis\brain\manager.py:2739:        from os import environ as _viki_environ
+> jarvis\brain\manager.py:2740:        if _viki_environ.get("JARVIS_VIKI_ENABLED", "").strip().lower() in {
+  jarvis\brain\manager.py:2741:            "1", "true", "yes", "on"
+  jarvis\brain\manager.py:2742:        }:
+> jarvis\brain\manager.py:2743:            from viki.integration.runtime import attach_viki_runtime
+> jarvis\brain\manager.py:2744:            attach_viki_runtime(self)
+  jarvis\brain\manager.py:2745:        # Two-turn voice/chat confirmation (forensic 2026-06-18): an ask-tier tool
+  jarvis\brain\manager.py:2746:        # on a conversational turn is deferred + spoken-confirmed instead of
+  jarvis\brain\manager.py:2747:        # blocking on a UI approval no voice user can give. Enabled by config,
+  jarvis\brain\manager.py:2748:        # opted into per-turn only by conversational callers (``allow_voice_confirm``).
+  jarvis\brain\manager.py:2749:        self._voice_confirm_enabled: bool = bool(
+  jarvis\brain\manager.py:2750:            getattr(getattr(config, "brain", None), "voice_confirm", True)
+  jarvis\brain\manager.py:2751:        )
+  jarvis\brain\manager.py:2752:        self._pending_voice_confirm: _PendingVoiceConfirm | None = None
+  jarvis\brain\manager.py:2753:        # Ambiguous visual requests use a separate, read-only yes/no proposal.
+  jarvis\brain\manager.py:2754:        # Keying by source keeps a web-chat answer from authorizing a voice
+  jarvis\brain\manager.py:2755:        # capture (and vice versa); entries expire quickly and never persist.
+  jarvis\brain\manager.py:2756:        self._pending_screen_confirms: dict[
+  jarvis\brain\manager.py:2757:            tuple[str, str], _PendingScreenConfirm
+  jarvis\brain\manager.py:2758:        ] = {}
+  jarvis\brain\manager.py:2759:        self._system_prompt_extra = system_prompt_extra
+  jarvis\brain\manager.py:2760:        self._user_profile = user_profile
+  jarvis\brain\manager.py:2761:        self._soul = soul
+  jarvis\brain\manager.py:2762:        self._people = people
+  jarvis\brain\manager.py:2763:        # Chunk B (contacts): optional ContactStore (Contract 1, owned by Chunk
+  jarvis\brain\manager.py:2764:        # A). When set, _build_system_prompt() appends its compact name-index
+  jarvis\brain\manager.py:2942:    # ------------------------------------------------------------------
+  jarvis\brain\manager.py:2943:
+  jarvis\brain\manager.py:2944:    @classmethod
+  jarvis\brain\manager.py:2945:    def from_tier_config(
+  jarvis\brain\manager.py:2946:        cls,
+  jarvis\brain\manager.py:2947:        tier: Literal["router"],
+  jarvis\brain\manager.py:2948:        config: JarvisConfig,
+  jarvis\brain\manager.py:2949:        bus: EventBus,
+  jarvis\brain\manager.py:2950:        *,
+  jarvis\brain\manager.py:2951:        provider_override: str | None = None,
+  jarvis\brain\manager.py:2952:        tools: dict[str, Tool] | None = None,
+  jarvis\brain\manager.py:2953:        local_action_tools: dict[str, Tool] | None = None,
+> jarvis\brain\manager.py:2954:        tool_executor: ToolExecutor | None = None,
+  jarvis\brain\manager.py:2955:        core_memory: CoreMemory | None = None,
+  jarvis\brain\manager.py:2956:        recall: RecallStore | None = None,
+  jarvis\brain\manager.py:2957:        user_profile: UserProfile | None = None,
+  jarvis\brain\manager.py:2958:        soul: Soul | None = None,
+  jarvis\brain\manager.py:2959:        people: PersonStore | None = None,
+  jarvis\brain\manager.py:2960:        awareness_manager: "AwarenessManager | None" = None,  # noqa: UP037
+  jarvis\brain\manager.py:2961:        contacts: Any = None,
+  jarvis\brain\manager.py:2962:    ) -> BrainManager:
+  jarvis\brain\manager.py:2963:        """Builds a BrainManager from the tier-specific config.
+  jarvis\brain\manager.py:2964:
+  jarvis\brain\manager.py:2965:        Wave-4 migration: previously there were two tiers, ``router`` and
+  jarvis\brain\manager.py:2966:        ``sub_jarvis``. The Sub-Jarvis tier was replaced by the Jarvis-Agent
+  jarvis\brain\manager.py:2967:        bridge (see docs/jarvis-agents-bridge.md §11); only ``router`` remains.
+  jarvis\brain\manager.py:2968:
+  jarvis\brain\manager.py:2969:        Reads `config.brain.router` and writes into a deep copy of JarvisConfig:
+  jarvis\brain\manager.py:2970:          - `brain.primary = tier_cfg.provider` (or `provider_override`)
+  jarvis\brain\manager.py:2971:          - `brain.deep_brain = tier_cfg.fallback_provider`, UNLESS a
+  jarvis\brain\manager.py:2972:            `provider_override` collapses a non-split tier (fallback in
+  jarvis\brain\manager.py:2973:            {None, provider}) — then deep_brain follows the override so a
+  jarvis\brain\manager.py:2974:            user-chosen frontier provider leads deep/code too (see below).
+  jarvis\brain\manager.py:3673:        (``_DELEGATE_VOICE_DIRECTIVE``) — batch lookups, no repeats, answer
+  jarvis\brain\manager.py:3674:        as soon as evidence suffices — to the system prompt of delegated
+  jarvis\brain\manager.py:3675:        voice turns only, so classic chat prompts stay byte-identical.
+  jarvis\brain\manager.py:3676:
+  jarvis\brain\manager.py:3677:        The tool surface is then sized to the brain's context window
+  jarvis\brain\manager.py:3678:        (2026-08-27, ``_fit_tools_to_brain``); the turn's message log counts
+  jarvis\brain\manager.py:3679:        toward that — a delegated turn's from ``_TURN_HISTORY_OVERRIDE``, a
+  jarvis\brain\manager.py:3680:        classic turn's from the live ``self._history`` (the same two sources
+  jarvis\brain\manager.py:3681:        ``_cu_context_lines`` reads).
+  jarvis\brain\manager.py:3682:        """
+  jarvis\brain\manager.py:3683:        tools = tools_override if tools_override is not None else self._tools
+  jarvis\brain\manager.py:3684:
+> jarvis\brain\manager.py:3685:        # Phase 6D: VIKI mode gets a dedicated typed capability surface.
+  jarvis\brain\manager.py:3686:        # The normal BrainManager registry remains intact for internal
+  jarvis\brain\manager.py:3687:        # deterministic helpers; only LLM-visible dispatch tools change.
+> jarvis\brain\manager.py:3688:        viki_runtime = getattr(self, "_viki_runtime", None)
+> jarvis\brain\manager.py:3689:        if viki_runtime is not None:
+> jarvis\brain\manager.py:3690:            tools = viki_runtime.tools()
+  jarvis\brain\manager.py:3691:            tool_context = dict(tool_context or {})
+> jarvis\brain\manager.py:3692:            tool_context["_viki_brain_tool_gate"] = viki_runtime.brain_gate
+  jarvis\brain\manager.py:3693:
+  jarvis\brain\manager.py:3694:        system_prompt = self._build_system_prompt()
+  jarvis\brain\manager.py:3695:        history = _TURN_HISTORY_OVERRIDE.get()
+  jarvis\brain\manager.py:3696:        if history is None:
+  jarvis\brain\manager.py:3697:            history = tuple(getattr(self, "_history", None) or ())
+  jarvis\brain\manager.py:3698:        tools = self._fit_tools_to_brain(
+  jarvis\brain\manager.py:3699:            tools, brain, system_prompt=system_prompt, history=history
+  jarvis\brain\manager.py:3700:        )
+  jarvis\brain\manager.py:3701:        # Per-plugin usage guidance for whichever plugins are active this turn
+  jarvis\brain\manager.py:3702:        # (the "MCP + thin skill" reliability layer). Appended last so it sits
+  jarvis\brain\manager.py:3703:        # closest to the turn; only present when a plugin tool is in scope.
+  jarvis\brain\manager.py:3704:        cards = self._plugin_usage_cards_block(tools)
+  jarvis\brain\manager.py:3705:        if cards:
+  jarvis\brain\manager.py:3706:            system_prompt = f"{system_prompt}\n\n{cards}"
+  jarvis\brain\manager.py:3707:        if delegated_voice:
+  jarvis\brain\manager.py:3708:            system_prompt = f"{system_prompt}\n\n{_DELEGATE_VOICE_DIRECTIVE}"
+  jarvis\brain\manager.py:3709:        kwargs: dict[str, Any] = {}
+  jarvis\brain\manager.py:3710:        if max_turns is not None:
+  jarvis\brain\manager.py:3711:            kwargs["max_turns"] = max_turns
+  jarvis\brain\manager.py:3712:        return BrainDispatcher(
+  jarvis\brain\manager.py:5421:            log.debug("evidence gate degraded to PASS", exc_info=True)
+  jarvis\brain\manager.py:5422:            return EvidenceVerdict(kind="pass")
+  jarvis\brain\manager.py:5423:
+  jarvis\brain\manager.py:5424:    async def _prefetch_activity_block(
+  jarvis\brain\manager.py:5425:        self, tool_name: str, user_text: str, *, trace_id: Any = None,
+  jarvis\brain\manager.py:5426:    ) -> str:
+  jarvis\brain\manager.py:5427:        """Deterministically run the safe, read-only awareness-recall tool.
+  jarvis\brain\manager.py:5428:
+  jarvis\brain\manager.py:5429:        The evidence gate's ``activity`` domain mandates ``awareness-recall``,
+  jarvis\brain\manager.py:5430:        but the fast brain does not reliably call a soft-mandated tool (live
+  jarvis\brain\manager.py:5431:        2026-06-18). Rather than depend on the model, the manager runs the tool
+  jarvis\brain\manager.py:5432:        itself and injects the rendered timeline as answer-context. Goes through
+> jarvis\brain\manager.py:5433:        the ``ToolExecutor`` (never a direct ``Tool.execute`` — AP-3) so the
+  jarvis\brain\manager.py:5434:        risk-tier/audit path is honoured. Returns the rendered output, or ``""``
+  jarvis\brain\manager.py:5435:        when the tool is missing / errors / yields nothing (the caller then
+  jarvis\brain\manager.py:5436:        keeps the soft mandate so the honest fallback fires, never a
+  jarvis\brain\manager.py:5437:        confabulation).
+  jarvis\brain\manager.py:5438:        """
+  jarvis\brain\manager.py:5439:        tool = (self._tools or {}).get(tool_name)
+  jarvis\brain\manager.py:5440:        if tool is None or self._tool_executor is None:
+  jarvis\brain\manager.py:5441:            log.warning(
+  jarvis\brain\manager.py:5442:                "activity pre-fetch skipped: tool=%r present=%s executor=%s",
+  jarvis\brain\manager.py:5443:                tool_name, tool is not None, self._tool_executor is not None,
+  jarvis\brain\manager.py:5444:            )
+  jarvis\brain\manager.py:5445:            return ""
+  jarvis\brain\manager.py:5446:        try:
+  jarvis\brain\manager.py:5447:            res = await self._tool_executor.execute(
+  jarvis\brain\manager.py:5448:                tool,
+  jarvis\brain\manager.py:5449:                {"query": user_text, "since_minutes": 1440},
+  jarvis\brain\manager.py:5450:                user_utterance=user_text,
+  jarvis\brain\manager.py:5451:                trace_id=trace_id,
+  jarvis\brain\manager.py:5452:            )
+  jarvis\brain\manager.py:5453:        except Exception:  # noqa: BLE001 — pre-fetch is best-effort, never fatal
+  jarvis\brain\manager.py:10408:        allowed_tools: Mapping[str, Tool],
+  jarvis\brain\manager.py:10409:    ) -> str | None:
+  jarvis\brain\manager.py:10410:        """Execute ANY tool a provider leaked as TEXT (generalises spawn-only).
+  jarvis\brain\manager.py:10411:
+  jarvis\brain\manager.py:10412:        Root cause (live repro 2026-05-25, voice "oeffne den Editor"): Gemini
+  jarvis\brain\manager.py:10413:        emits the ``tool_use`` block (``open_app`` / ``dispatch_to_harness`` /
+  jarvis\brain\manager.py:10414:        ``cli_*`` …) as response *text* instead of invoking it. The
+  jarvis\brain\manager.py:10415:        spawn-only :meth:`_recover_leaked_spawn` ignored every non-spawn tool,
+  jarvis\brain\manager.py:10416:        so the raw JSON reached TTS (scrubbed to silence) and the action never
+  jarvis\brain\manager.py:10417:        ran — while plain chit-chat (no tool) worked fine.
+  jarvis\brain\manager.py:10418:
+  jarvis\brain\manager.py:10419:        ``spawn_worker`` keeps its specialised path (history hints, ACK).
+> jarvis\brain\manager.py:10420:        Every other leaked tool runs through the same ``ToolExecutor`` a
+  jarvis\brain\manager.py:10421:        structured tool_use would take. Returns a speakable result string, or
+  jarvis\brain\manager.py:10422:        ``None`` if there is no leak / the tool is not runnable.
+  jarvis\brain\manager.py:10423:        """
+  jarvis\brain\manager.py:10424:        parsed = _extract_leaked_tool_call(response_text)
+  jarvis\brain\manager.py:10425:        if parsed is None:
+  jarvis\brain\manager.py:10426:            return None
+  jarvis\brain\manager.py:10427:        name, inp = parsed
+  jarvis\brain\manager.py:10428:        if name == "spawn_worker":
+  jarvis\brain\manager.py:10429:            return await self._recover_leaked_spawn(
+  jarvis\brain\manager.py:10430:                response_text,
+  jarvis\brain\manager.py:10431:                user_text=user_text,
+  jarvis\brain\manager.py:10432:                trace_id=trace_id,
+  jarvis\brain\manager.py:10433:                allowed_tools=allowed_tools,
+  jarvis\brain\manager.py:10434:            )
+  jarvis\brain\manager.py:10435:        if self._tool_executor is None:
+  jarvis\brain\manager.py:10436:            return None
+  jarvis\brain\manager.py:10437:        tool = allowed_tools.get(name)
+  jarvis\brain\manager.py:10438:        if tool is None:
+  jarvis\brain\manager.py:10439:            return None
+  jarvis\brain\manager.py:10440:        log.warning(
+  jarvis\brain\manager.py:11497:        elif verdict.kind == "require_tool":
+  jarvis\brain\manager.py:11498:            log.info(
+  jarvis\brain\manager.py:11499:                "Evidence gate: domain=%s requires tool %s this turn",
+  jarvis\brain\manager.py:11500:                verdict.domain, verdict.tool_name,
+  jarvis\brain\manager.py:11501:            )
+  jarvis\brain\manager.py:11502:            injected = False
+  jarvis\brain\manager.py:11503:            if verdict.domain == "activity":
+  jarvis\brain\manager.py:11504:                # The fast brain will NOT reliably honor a soft tool directive
+  jarvis\brain\manager.py:11505:                # (live 2026-06-18: awareness-recall was mandated yet never
+  jarvis\brain\manager.py:11506:                # called — executed=[] in the log — and the model confabulated
+  jarvis\brain\manager.py:11507:                # "der lokale Verlaufsspeicher ist nicht verfügbar"). The tool
+  jarvis\brain\manager.py:11508:                # is internal, read-only and safe, so run it deterministically
+> jarvis\brain\manager.py:11509:                # HERE (via the ToolExecutor) and inject its result as concrete
+  jarvis\brain\manager.py:11510:                # answer-context. The brain then answers from real data with no
+  jarvis\brain\manager.py:11511:                # dependency on its tool-calling discretion; the honest-fallback
+  jarvis\brain\manager.py:11512:                # guard is intentionally left disarmed because the data is
+  jarvis\brain\manager.py:11513:                # already in hand.
+  jarvis\brain\manager.py:11514:                block = await self._prefetch_activity_block(
+  jarvis\brain\manager.py:11515:                    verdict.tool_name, user_text, trace_id=turn_trace_id,
+  jarvis\brain\manager.py:11516:                )
+  jarvis\brain\manager.py:11517:                if block:
+  jarvis\brain\manager.py:11518:                    self._evidence_directive = (
+  jarvis\brain\manager.py:11519:                        "The user is asking what they had open / were doing on "
+  jarvis\brain\manager.py:11520:                        "their computer. Their ACTUAL recent on-device activity "
+  jarvis\brain\manager.py:11521:                        "is below — answer the question from THIS data, "
+  jarvis\brain\manager.py:11522:                        "naturally and concisely. The awareness store IS "
+  jarvis\brain\manager.py:11523:                        "available; never claim it is unavailable.\n\n" + block
+  jarvis\brain\manager.py:11524:                    )
+  jarvis\brain\manager.py:11525:                    self._evidence_required_tool = ""
+  jarvis\brain\manager.py:11526:                    injected = True
+  jarvis\brain\manager.py:11527:            if not injected:
+  jarvis\brain\manager.py:11528:                self._evidence_directive = verdict.directive
+  jarvis\brain\manager.py:11529:                self._evidence_required_tool = verdict.tool_name
+  jarvis\brain\manager.py:12099:                if self._cost_meter is not None:
+  jarvis\brain\manager.py:12100:                    self._cost_meter.start(trace_uuid, prov_name, model)
+  jarvis\brain\manager.py:12101:                agg = await disp.dispatch(
+  jarvis\brain\manager.py:12102:                    user_text,
+  jarvis\brain\manager.py:12103:                    images=images,
+  jarvis\brain\manager.py:12104:                    history=history,
+  jarvis\brain\manager.py:12105:                    trace_id=trace_id,
+  jarvis\brain\manager.py:12106:                    intent_level=decision.level,
+  jarvis\brain\manager.py:12107:                    evidence_required_tool=self._evidence_required_tool,
+  jarvis\brain\manager.py:12108:                    text_consumer=_attempt_consumer,
+  jarvis\brain\manager.py:12109:                    ack_emitter=_tool_ack_emitter,
+  jarvis\brain\manager.py:12110:                    on_progress=on_progress,
+> jarvis\brain\manager.py:12111:                    viki_task_context=(
+> jarvis\brain\manager.py:12112:                        self._viki_runtime.task_context()
+> jarvis\brain\manager.py:12113:                        if getattr(self, "_viki_runtime", None) is not None
+  jarvis\brain\manager.py:12114:                        else None
+  jarvis\brain\manager.py:12115:                    ),
+  jarvis\brain\manager.py:12116:                    turn_context=turn_context,
+  jarvis\brain\manager.py:12117:                    reply_language=self._reply_language,
+  jarvis\brain\manager.py:12118:                    conversation_language=self._conversation_language,
+  jarvis\brain\manager.py:12119:                    voice_confirm=(allow_voice_confirm and self._voice_confirm_enabled),
+  jarvis\brain\manager.py:12120:                )
+  jarvis\brain\manager.py:12121:                # Post-call cost hook: aggregated usage → meter.
+  jarvis\brain\manager.py:12122:                # The meter cancels on overrun via CancelToken (see ADR-0006);
+  jarvis\brain\manager.py:12123:                # the pre-call gate above catches that on the next turn.
+  jarvis\brain\manager.py:12124:                if self._cost_meter is not None and agg.usage:
+  jarvis\brain\manager.py:12125:                    usd = _estimate_usd_from_usage(self._cost_meter, model, agg.usage)
+  jarvis\brain\manager.py:12126:                    self._cost_meter.add(CostRecord(
+  jarvis\brain\manager.py:12127:                        trace_id=trace_uuid, provider=prov_name, model=model,
+  jarvis\brain\manager.py:12128:                        tokens_in=int(agg.usage.get("input_tokens", 0)),
+  jarvis\brain\manager.py:12129:                        tokens_out=int(agg.usage.get("output_tokens", 0)),
+  jarvis\brain\manager.py:12130:                        tokens_cache_hit=int(agg.usage.get("cache_hit_tokens", 0)),
+  jarvis\brain\manager.py:12131:                        usd=usd, timestamp_ns=time.time_ns(),
+  jarvis\brain\manager.py:12132:                    ))
+  jarvis\brain\manager.py:12133:                # Empty-Response-Guard: wenn der Provider zwar erfolgreich
+  jarvis\brain\manager.py:13100:            # Lazy import: the factory may pull in heavy modules depending on
+  jarvis\brain\manager.py:13101:            # config (vision, harness). The import happens only on refresh,
+  jarvis\brain\manager.py:13102:            # not during BrainManager setup.
+  jarvis\brain\manager.py:13103:            from jarvis.brain.factory import (
+  jarvis\brain\manager.py:13104:                _load_local_action_tools,
+  jarvis\brain\manager.py:13105:                _load_tools_for_tier,
+  jarvis\brain\manager.py:13106:                _resolve_mission_manager,
+  jarvis\brain\manager.py:13107:            )
+  jarvis\brain\manager.py:13108:            from jarvis.harness.manager import HarnessManager
+  jarvis\brain\manager.py:13109:            from jarvis.safety import (
+  jarvis\brain\manager.py:13110:                ApprovalWorkflow,
+  jarvis\brain\manager.py:13111:                RiskTierEvaluator,
+> jarvis\brain\manager.py:13112:                ToolExecutor,
+  jarvis\brain\manager.py:13113:            )
+  jarvis\brain\manager.py:13114:        except Exception as exc:  # noqa: BLE001
+  jarvis\brain\manager.py:13115:            log.warning("refresh_tools: factory modules could not be imported: %s", exc)
+  jarvis\brain\manager.py:13116:            return
+  jarvis\brain\manager.py:13117:
+  jarvis\brain\manager.py:13118:        try:
+  jarvis\brain\manager.py:13119:            # Minimally invasive re-init for the tool load: the existing
+> jarvis\brain\manager.py:13120:            # ToolExecutor is retained (risk policy + approval are session-stable);
+  jarvis\brain\manager.py:13121:            # only the tool instances are re-instantiated.
+  jarvis\brain\manager.py:13122:            executor = self._tool_executor
+  jarvis\brain\manager.py:13123:            if executor is None:
+  jarvis\brain\manager.py:13124:                # Fallback: build an executor so tools can still be loaded —
+  jarvis\brain\manager.py:13125:                # in practice the manager always has one.
+  jarvis\brain\manager.py:13126:                from jarvis.clis.risk_integration import make_cli_patterns_fn
+  jarvis\brain\manager.py:13127:                evaluator = RiskTierEvaluator(
+  jarvis\brain\manager.py:13128:                    self._config.safety,
+  jarvis\brain\manager.py:13129:                    extra_patterns_fn=make_cli_patterns_fn(),
+  jarvis\brain\manager.py:13130:                )
+  jarvis\brain\manager.py:13131:                approval = ApprovalWorkflow(self._bus)
+> jarvis\brain\manager.py:13132:                executor = ToolExecutor(
+  jarvis\brain\manager.py:13133:                    self._bus, evaluator, approval,
+  jarvis\brain\manager.py:13134:                    default_timeout_s=self._config.safety.tool_approval_timeout_s,
+  jarvis\brain\manager.py:13135:                )
+  jarvis\brain\manager.py:13136:
+  jarvis\brain\manager.py:13137:            harness_manager = HarnessManager(bus=self._bus)
+  jarvis\brain\manager.py:13138:
+  jarvis\brain\manager.py:13139:            # ROOT CAUSE of the "local history store is unavailable"
+  jarvis\brain\manager.py:13140:            # voice bug (live 2026-06-18): this rebuild — triggered by EVERY
+  jarvis\brain\manager.py:13141:            # CLI/MCP connect at boot ("Tool-Registry refreshed: 29 -> 107") —
+  jarvis\brain\manager.py:13142:            # used to drop the four shared DI references the boot path passes, so
+  jarvis\brain\manager.py:13143:            # the rebuilt awareness-recall got recall_store=None (and
+  jarvis\brain\manager.py:13144:            # awareness-snapshot/contact/spawn_worker lost their managers too).
+  jarvis\brain\manager.py:13145:            # awareness-recall then returned "awareness recall store unavailable"
+  jarvis\brain\manager.py:13146:            # FOREVER after the first CLI connected, and the brain faithfully
+  jarvis\brain\manager.py:13147:            # relayed that — it was a genuine outage, never a confabulation. The
+  jarvis\brain\manager.py:13148:            # boot DI MUST be mirrored here so a refresh preserves it.
+  jarvis\brain\manager.py:13149:            new_tools = _load_tools_for_tier(
+  jarvis\brain\manager.py:13150:                tier,
+  jarvis\brain\manager.py:13151:                bus=self._bus,
+  jarvis\brain\manager.py:13152:                executor=executor,
+  jarvis\brain\manager.py:13287:    # Back-compat aliases (for existing tests)
+  jarvis\brain\manager.py:13288:    # ------------------------------------------------------------------
+  jarvis\brain\manager.py:13289:
+  jarvis\brain\manager.py:13290:    @property
+  jarvis\brain\manager.py:13291:    def _providers(self) -> dict[str, Brain]:
+  jarvis\brain\manager.py:13292:        """Back-compat: exposes the cache as {provider_name: active_instance}."""
+  jarvis\brain\manager.py:13293:        out: dict[str, Brain] = {}
+  jarvis\brain\manager.py:13294:        for (name, _model), inst in self._brain_cache.items():
+  jarvis\brain\manager.py:13295:            out.setdefault(name, inst)
+  jarvis\brain\manager.py:13296:        return out
+  jarvis\brain\manager.py:13297:
+  jarvis\brain\manager.py:13298:    @property
+> jarvis\brain\manager.py:13299:    def _tool_executor_ref(self) -> ToolExecutor | None:
+  jarvis\brain\manager.py:13300:        return self._tool_executor
+  jarvis\brain\manager.py:13301:
+  jarvis\brain\manager.py:13302:    def _get_or_create(self, name: str) -> Brain:
+  jarvis\brain\manager.py:13303:        """Back-compat wrapper — uses the config model when available."""
+  jarvis\brain\manager.py:13304:        return self._get_brain(name, self._fast_model(name))
+  jarvis\brain\manager.py:13305:
+  jarvis\brain\manager.py:13306:    async def use_deep_model(self) -> bool:
+  jarvis\brain\manager.py:13307:        deep = self._deep_model(self._active_name)
+  jarvis\brain\manager.py:13308:        if not deep:
+  jarvis\brain\manager.py:13309:            return False
+  jarvis\brain\manager.py:13310:        self._force_level = "deep"
+  jarvis\brain\manager.py:13311:        return True
+  jarvis\brain\manager.py:13312:
+  jarvis\brain\manager.py:13313:    async def use_fast_model(self) -> bool:
+  jarvis\brain\manager.py:13314:        fast = self._fast_model(self._active_name)
+  jarvis\brain\manager.py:13315:        if not fast:
+  jarvis\brain\manager.py:13316:            return False
+  jarvis\brain\manager.py:13317:        self._force_level = "fast"
+  jarvis\brain\manager.py:13318:        return True
+  jarvis\brain\manager.py:13319:
+  jarvis\brain\manager.py:13388:        *,
+  jarvis\brain\manager.py:13389:        prompt: str,
+  jarvis\brain\manager.py:13390:        allowed_tools: tuple[str, ...] = (),
+  jarvis\brain\manager.py:13391:        model_tier: str = "auto",
+  jarvis\brain\manager.py:13392:        trace_id: UUID | None = None,
+  jarvis\brain\manager.py:13393:        prefer_api: bool = False,
+  jarvis\brain\manager.py:13394:    ) -> str:
+  jarvis\brain\manager.py:13395:        """Run one isolated agentic turn for a scheduled task.
+  jarvis\brain\manager.py:13396:
+  jarvis\brain\manager.py:13397:        The turn sees ONLY the allowlisted tools and runs with an EMPTY
+  jarvis\brain\manager.py:13398:        history, so it never pollutes the live voice session's ``_history``
+  jarvis\brain\manager.py:13399:        or sticky model level (a scheduled task fires off the chat path).
+> jarvis\brain\manager.py:13400:        Tool calls still flow through the shared ``ToolExecutor`` — so
+  jarvis\brain\manager.py:13401:        read-only (monitor-tier) plugins pass unattended while ask-tier
+  jarvis\brain\manager.py:13402:        actions still hit the approval gate (which, with no human present,
+  jarvis\brain\manager.py:13403:        means they block until the unattended-approval wave wires Option B).
+  jarvis\brain\manager.py:13404:
+  jarvis\brain\manager.py:13405:        Provider order (BUG-212): the Tool Model leads, then every other
+  jarvis\brain\manager.py:13406:        credential-ready, tool-capable provider of a different family — see
+  jarvis\brain\manager.py:13407:        :meth:`_task_provider_chain`. A credential / credit / rate-limit
+  jarvis\brain\manager.py:13408:        error (401/402/403/429 — the same classes the chat path dead-lists
+  jarvis\brain\manager.py:13409:        or cools down) moves the SAME turn on to the next candidate; any
+  jarvis\brain\manager.py:13410:        other error propagates so the runner records it in ``last_error``.
+  jarvis\brain\manager.py:13411:        The persistent active provider is never switched.
+  jarvis\brain\manager.py:13412:
+  jarvis\brain\manager.py:13413:        ``prefer_api`` is accepted so a routine whose owner seat already
+  jarvis\brain\manager.py:13414:        failed (a CLI without Jarvis tools) can retry here without a
+  jarvis\brain\manager.py:13415:        TypeError. This path is already the API provider chain.
+  jarvis\brain\manager.py:13416:
+  jarvis\brain\manager.py:13417:        Returns the final assistant text.
+  jarvis\brain\manager.py:13418:        """
+  jarvis\brain\manager.py:13419:        del prefer_api
+  jarvis\brain\manager.py:13420:        intent = "deep" if model_tier == "deep" else "fast"
+  jarvis\brain\manager.py:13436:            try:
+  jarvis\brain\manager.py:13437:                brain = self._get_brain(name, model)
+  jarvis\brain\manager.py:13438:                dispatcher = self._build_dispatcher(
+  jarvis\brain\manager.py:13439:                    brain, tools_override=tools,
+  jarvis\brain\manager.py:13440:                    # ``unattended``: the tool-use loop feeds an unknown tool
+  jarvis\brain\manager.py:13441:                    # name back and continues instead of ending the turn on
+  jarvis\brain\manager.py:13442:                    # the spoken "missing tool" phrase (BUG-212).
+  jarvis\brain\manager.py:13443:                    tool_context={"delivery": "written", "unattended": True},
+  jarvis\brain\manager.py:13444:                )
+  jarvis\brain\manager.py:13445:                agg = await dispatcher.dispatch(
+  jarvis\brain\manager.py:13446:                    prompt, history=[], intent_level=intent, trace_id=trace_id,
+  jarvis\brain\manager.py:13447:                    turn_context=_scheduled_turn_context(turn_context, tools),
+> jarvis\brain\manager.py:13448:                    viki_task_context=(
+> jarvis\brain\manager.py:13449:                        self._viki_runtime.task_context()
+> jarvis\brain\manager.py:13450:                        if getattr(self, "_viki_runtime", None) is not None
+  jarvis\brain\manager.py:13451:                        else None
+  jarvis\brain\manager.py:13452:                    ),
+  jarvis\brain\manager.py:13453:                )
+  jarvis\brain\manager.py:13454:                return agg.text or ""
+  jarvis\brain\manager.py:13455:            except Exception as exc:
+  jarvis\brain\manager.py:13456:                kind = _classify_provider_error(str(exc), default="call_fail")
+  jarvis\brain\manager.py:13457:                if kind not in _TASK_FALLBACK_KINDS:
+  jarvis\brain\manager.py:13458:                    raise
+  jarvis\brain\manager.py:13459:                original = original or exc
+  jarvis\brain\manager.py:13460:                failures.append(f"{name}: {_short_provider_error(exc)}")
+  jarvis\brain\manager.py:13461:                remaining = attempts[index + 1:]
+  jarvis\brain\manager.py:13462:                if remaining:
+  jarvis\brain\manager.py:13463:                    log.warning(
+  jarvis\brain\manager.py:13464:                        "run_task: %s rejected the turn (%s) — trying %s next",
+  jarvis\brain\manager.py:13465:                        name, kind, remaining[0][0],
+  jarvis\brain\manager.py:13466:                    )
+  jarvis\brain\manager.py:13467:                    continue
+  jarvis\brain\manager.py:13468:                log.warning(
+  jarvis\brain\manager.py:13469:                    "run_task: %s rejected the turn (%s) and no further "
+  jarvis\brain\manager.py:13470:                    "credential-ready tool-capable provider is usable", name, kind,
+  jarvis\skills\runner.py:384:                )
+  jarvis\skills\runner.py:385:                continue
+  jarvis\skills\runner.py:386:
+  jarvis\skills\runner.py:387:            ctx = ExecutionContext(
+  jarvis\skills\runner.py:388:                trace_id=trace_id,
+  jarvis\skills\runner.py:389:                user_utterance=str(args.get("utterance", "")),
+  jarvis\skills\runner.py:390:                config=dict(skill.frontmatter.config),
+  jarvis\skills\runner.py:391:                memory_read=None,
+  jarvis\skills\runner.py:392:                approved_by="skill-runner:risk-gate",
+  jarvis\skills\runner.py:393:            )
+  jarvis\skills\runner.py:394:            step_start = time.monotonic()
+  jarvis\skills\runner.py:395:            try:
+> jarvis\skills\runner.py:396:                result = await tool_obj.execute(tool_args, ctx)
+  jarvis\skills\runner.py:397:                if not isinstance(result, ToolResult):
+  jarvis\skills\runner.py:398:                    result = ToolResult(success=bool(result), output=result)
+  jarvis\skills\runner.py:399:                step = {
+  jarvis\skills\runner.py:400:                    "tool": tool_name,
+  jarvis\skills\runner.py:401:                    "args": tool_args,
+  jarvis\skills\runner.py:402:                    "success": result.success,
+  jarvis\skills\runner.py:403:                    "output": result.output,
+  jarvis\skills\runner.py:404:                    "error": result.error,
+  jarvis\skills\runner.py:405:                }
+  jarvis\skills\runner.py:406:            except Exception as exc:  # noqa: BLE001
+  jarvis\skills\runner.py:407:                step = {
+  jarvis\skills\runner.py:408:                    "tool": tool_name,
+  jarvis\skills\runner.py:409:                    "args": tool_args,
+  jarvis\skills\runner.py:410:                    "success": False,
+  jarvis\skills\runner.py:411:                    "error": f"{type(exc).__name__}: {exc}",
+  jarvis\skills\runner.py:412:                }
+  jarvis\skills\runner.py:413:            step_duration = int((time.monotonic() - step_start) * 1000)
+  jarvis\skills\runner.py:414:            steps.append(step)
+  jarvis\skills\runner.py:415:            await self._publish(
+  jarvis\skills\runner.py:416:                SkillStepExecuted(
+  jarvis\realtime\tools.py:48:from jarvis.voice.tool_confirmation import format_tool_confirmation
+  jarvis\realtime\tools.py:49:
+  jarvis\realtime\tools.py:50:_VALID_WIRE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+  jarvis\realtime\tools.py:51:_MAX_DESCRIPTION_CHARS = 4_000
+  jarvis\realtime\tools.py:52:_MAX_ARGUMENT_CHARS = 32_000
+  jarvis\realtime\tools.py:53:# Maintainer mandate 2026-08-24: context caps are not a cost lever. The old
+  jarvis\realtime\tools.py:54:# 8 000-char cut hid tool data the model had to speak one turn later. The
+  jarvis\realtime\tools.py:55:# remaining bound only keeps a single result inside the 128k live window.
+  jarvis\realtime\tools.py:56:_MAX_RESULT_CHARS = 100_000
+  jarvis\realtime\tools.py:57:# ADR-0035 §4 compact rendering for the live model: router-brain tool
+  jarvis\realtime\tools.py:58:# descriptions run to 500-2 900 characters of usage prose written for a
+  jarvis\realtime\tools.py:59:# text model with a 12-round loop; the live model needs the purpose and the
+> jarvis\realtime\tools.py:60:# parameters, and the ToolExecutor enforces the risk rules regardless. A
+  jarvis\realtime\tools.py:61:# sentence boundary is preferred when cutting.
+  jarvis\realtime\tools.py:62:COMPACT_DESCRIPTION_CHARS = 4_000
+  jarvis\realtime\tools.py:63:COMPACT_PARAMETER_DESCRIPTION_CHARS = 4_000
+  jarvis\realtime\tools.py:64:#: Rough token estimate for the declaration budget (characters per token).
+  jarvis\realtime\tools.py:65:CHARS_PER_TOKEN = 4
+  jarvis\realtime\tools.py:66:# Drop order when a declaration set exceeds its budget (ADR-0035 §4): the
+  jarvis\realtime\tools.py:67:# lowest-priority family goes first, longest declaration first inside it.
+  jarvis\realtime\tools.py:68:# Dropped tools stay reachable through ``jarvis_action``. Families are
+  jarvis\realtime\tools.py:69:# matched on the tool name; anything unmatched is the last to go.
+  jarvis\realtime\tools.py:70:#
+  jarvis\realtime\tools.py:71:# Order (live lesson 2026-08-19 12:50, the first hybrid session): one freshly
+  jarvis\realtime\tools.py:72:# installed MCP plugin contributed ~80 namespaced tools and the budget then
+  jarvis\realtime\tools.py:73:# dropped the ENTIRE coding-workspace family (agentic-ide-*) while dozens of
+  jarvis\realtime\tools.py:74:# that plugin's tools stayed declared. Namespaced plugin/MCP tools go first —
+  jarvis\realtime\tools.py:75:# they are the most numerous, the most domain-specific, and each is gated at
+  jarvis\realtime\tools.py:76:# execute time on the user naming its service anyway — then connected CLIs,
+  jarvis\realtime\tools.py:77:# then the coding workspace, then everything else.
+  jarvis\realtime\tools.py:78:_BUDGET_DROP_FAMILIES: tuple[tuple[str, re.Pattern[str]], ...] = (
+  jarvis\realtime\tools.py:79:    ("mcp", re.compile(r"^mcp__|/")),
+  jarvis\realtime\tools.py:80:    ("cli", re.compile(r"^cli_")),
+  jarvis\realtime\tools.py:483:    kept = [(name, decl) for name, decl in rendered if name not in dropped_set]
+  jarvis\realtime\tools.py:484:    return kept, dropped
+  jarvis\realtime\tools.py:485:
+  jarvis\realtime\tools.py:486:
+  jarvis\realtime\tools.py:487:@dataclass(slots=True)
+  jarvis\realtime\tools.py:488:class _PendingConfirmation:
+  jarvis\realtime\tools.py:489:    trace_id: UUID
+  jarvis\realtime\tools.py:490:    tool_name: str
+  jarvis\realtime\tools.py:491:    confirmed: bool = False
+  jarvis\realtime\tools.py:492:
+  jarvis\realtime\tools.py:493:
+  jarvis\realtime\tools.py:494:class RealtimeToolBridge:
+> jarvis\realtime\tools.py:495:    """Expose the live router tools and execute only through ``ToolExecutor``."""
+  jarvis\realtime\tools.py:496:
+  jarvis\realtime\tools.py:497:    def __init__(
+  jarvis\realtime\tools.py:498:        self,
+  jarvis\realtime\tools.py:499:        *,
+  jarvis\realtime\tools.py:500:        tools: dict[str, Any] | None = None,
+  jarvis\realtime\tools.py:501:        executor: Any = None,
+  jarvis\realtime\tools.py:502:        gateway: SupervisorToolGateway | None = None,
+  jarvis\realtime\tools.py:503:        language: str,
+  jarvis\realtime\tools.py:504:        tools_source: Any = None,
+  jarvis\realtime\tools.py:505:        excluded_tool_names: frozenset[str] | set[str] | None = None,
+  jarvis\realtime\tools.py:506:        compact: bool = False,
+  jarvis\realtime\tools.py:507:        declaration_budget_chars: int = 0,
+  jarvis\realtime\tools.py:508:    ) -> None:
+  jarvis\realtime\tools.py:509:        """``excluded_tool_names`` are never declared AND never executed by
+  jarvis\realtime\tools.py:510:        this bridge (ADR-0035: the computer-use vehicles stay delegate-only).
+  jarvis\realtime\tools.py:511:        ``compact`` renders descriptions for the live model (ADR-0035 §4);
+  jarvis\realtime\tools.py:512:        ``declaration_budget_chars`` (0 = unbounded) trims the set in the
+  jarvis\realtime\tools.py:513:        documented priority order and records the dropped names."""
+  jarvis\realtime\tools.py:514:        self._tools = dict(tools or {})
+  jarvis\realtime\tools.py:515:        self._tools_source = tools_source
+  jarvis\realtime\tools.py:724:        self._declarations = self._build_declarations()
+  jarvis\realtime\tools.py:725:        return self._declarations != previous
+  jarvis\realtime\tools.py:726:
+  jarvis\realtime\tools.py:727:    def set_language(self, language: str) -> None:
+  jarvis\realtime\tools.py:728:        self._language = language
+  jarvis\realtime\tools.py:729:
+  jarvis\realtime\tools.py:730:    def refresh_from_source(self) -> bool:
+  jarvis\realtime\tools.py:731:        """Refresh a live BrainManager tool replacement safely.
+  jarvis\realtime\tools.py:732:
+  jarvis\realtime\tools.py:733:        Returns ``True`` only when the provider-facing declarations changed.
+  jarvis\realtime\tools.py:734:        A tool awaiting voice confirmation is retained until that confirmation
+  jarvis\realtime\tools.py:735:        resolves, so a concurrent registry refresh cannot strand the pending
+> jarvis\realtime\tools.py:736:        ``ToolExecutor`` action.
+  jarvis\realtime\tools.py:737:        """
+  jarvis\realtime\tools.py:738:        if self._gateway is not None:
+  jarvis\realtime\tools.py:739:            refreshed_descriptors = self._read_descriptors()
+  jarvis\realtime\tools.py:740:            refreshed_tools: dict[str, Any] | None = None
+  jarvis\realtime\tools.py:741:        else:
+  jarvis\realtime\tools.py:742:            source = self._tools_source
+  jarvis\realtime\tools.py:743:            if not callable(source):
+  jarvis\realtime\tools.py:744:                return False
+  jarvis\realtime\tools.py:745:            current = source()
+  jarvis\realtime\tools.py:746:            if not isinstance(current, dict):
+  jarvis\realtime\tools.py:747:                return False
+  jarvis\realtime\tools.py:748:            try:
+  jarvis\realtime\tools.py:749:                refreshed_tools = dict(current)
+  jarvis\realtime\tools.py:750:            except RuntimeError:
+  jarvis\realtime\tools.py:751:                return False
+  jarvis\realtime\tools.py:752:            refreshed_descriptors = self._read_descriptors(refreshed_tools)
+  jarvis\realtime\tools.py:753:        pending = self._pending
+  jarvis\realtime\tools.py:754:        if (
+  jarvis\realtime\tools.py:755:            pending is not None
+  jarvis\realtime\tools.py:756:            and pending.tool_name not in refreshed_descriptors
+  jarvis\tasks\runner.py:3:Lifecycle of a task:
+  jarvis\tasks\runner.py:4:
+  jarvis\tasks\runner.py:5:    scheduled → running → (completed | failed | cancelled)
+  jarvis\tasks\runner.py:6:
+  jarvis\tasks\runner.py:7:The runner loads the spec from the store, sets the state to ``running``,
+  jarvis\tasks\runner.py:8:and then branches on the action kind:
+  jarvis\tasks\runner.py:9:
+  jarvis\tasks\runner.py:10:- ``HarnessDispatchAction`` → ``HarnessManager.dispatch(...)`` and streams
+  jarvis\tasks\runner.py:11:  progress results as ``task_steps`` rows.
+  jarvis\tasks\runner.py:12:- ``SpeakAction`` → ``TTSProvider.synthesize(text)``; the audio chunks are
+  jarvis\tasks\runner.py:13:  forwarded to the output device (audio-out routing is outside our scope —
+  jarvis\tasks\runner.py:14:  we consume the stream and log step lines).
+> jarvis\tasks\runner.py:15:- ``ToolCallAction`` → ``ToolExecutor.execute(tool, args)`` via the tool
+  jarvis\tasks\runner.py:16:  registry. Risk-tier/approval work as usual.
+  jarvis\tasks\runner.py:17:
+  jarvis\tasks\runner.py:18:Retry policy: after a failure we increment ``attempts`` and check
+  jarvis\tasks\runner.py:19:``max_attempts``. On retry: the state stays ``scheduled`` (so the scheduler
+  jarvis\tasks\runner.py:20:re-enqueues the task — that happens in a separate reschedule call by the
+  jarvis\tasks\runner.py:21:orchestrator, see ADR-0005). Simplification in Phase 5: no automatic backoff
+  jarvis\tasks\runner.py:22:rescheduling for on_event tasks; only time-based ones get ``finished_at_ns``
+  jarvis\tasks\runner.py:23:on failure and stay ``failed``. The task-curator job (later) can retry.
+  jarvis\tasks\runner.py:24:
+  jarvis\tasks\runner.py:25:**Cancel handling:** the runner checks ``cancel_token.is_
+  jarvis\tasks\runner.py:26:cancelled()`` before every step. If set, it aborts and sets the state to
+  jarvis\tasks\runner.py:27:``cancelled``.
+  jarvis\tasks\runner.py:28:"""
+  jarvis\tasks\runner.py:29:
+  jarvis\tasks\runner.py:30:from __future__ import annotations
+  jarvis\tasks\runner.py:31:
+  jarvis\tasks\runner.py:32:import asyncio
+  jarvis\tasks\runner.py:33:import contextlib
+  jarvis\tasks\runner.py:34:import logging
+  jarvis\tasks\runner.py:35:import re
+  jarvis\tasks\runner.py:66:    async def dispatch(self, name: str, task: Any) -> Any: ...
+  jarvis\tasks\runner.py:67:
+  jarvis\tasks\runner.py:68:
+  jarvis\tasks\runner.py:69:class _TTSLike(Protocol):
+  jarvis\tasks\runner.py:70:    async def synthesize(self, text: str, voice: str | None = None) -> Any: ...
+  jarvis\tasks\runner.py:71:
+  jarvis\tasks\runner.py:72:
+  jarvis\tasks\runner.py:73:class _ToolRegistryLike(Protocol):
+  jarvis\tasks\runner.py:74:    def __contains__(self, name: str) -> bool: ...
+  jarvis\tasks\runner.py:75:    def __getitem__(self, name: str) -> Any: ...
+  jarvis\tasks\runner.py:76:
+  jarvis\tasks\runner.py:77:
+> jarvis\tasks\runner.py:78:class _ToolExecutorLike(Protocol):
+  jarvis\tasks\runner.py:79:    async def execute(self, tool: Any, args: dict[str, Any], **kwargs: Any) -> Any: ...
+  jarvis\tasks\runner.py:80:
+  jarvis\tasks\runner.py:81:
+  jarvis\tasks\runner.py:82:class _AgentBrainLike(Protocol):
+  jarvis\tasks\runner.py:83:    """Runs a single agentic brain turn for an ``agent`` task.
+  jarvis\tasks\runner.py:84:
+  jarvis\tasks\runner.py:85:    ``allowed_tools`` is the per-task tool allowlist (the toggled plugins);
+  jarvis\tasks\runner.py:86:    the implementation is responsible for restricting the turn to those and
+  jarvis\tasks\runner.py:87:    for honouring each grant's scope when pre-authorizing ask-tier actions.
+  jarvis\tasks\runner.py:88:    """
+  jarvis\tasks\runner.py:89:
+  jarvis\tasks\runner.py:90:    async def run_task(
+  jarvis\tasks\runner.py:91:        self,
+  jarvis\tasks\runner.py:92:        *,
+  jarvis\tasks\runner.py:93:        prompt: str,
+  jarvis\tasks\runner.py:94:        allowed_tools: tuple[str, ...],
+  jarvis\tasks\runner.py:95:        model_tier: str,
+  jarvis\tasks\runner.py:96:        trace_id: UUID | None = None,
+  jarvis\tasks\runner.py:97:        prefer_api: bool = False,
+  jarvis\tasks\runner.py:98:    ) -> Any: ...
+  jarvis\tasks\runner.py:117:    ``SpeakAction`` task fails with a clean error, which is logged as a
+  jarvis\tasks\runner.py:118:    ``task_steps`` row. This lets the runner be used in tests without the
+  jarvis\tasks\runner.py:119:    full infrastructure.
+  jarvis\tasks\runner.py:120:    """
+  jarvis\tasks\runner.py:121:
+  jarvis\tasks\runner.py:122:    def __init__(
+  jarvis\tasks\runner.py:123:        self,
+  jarvis\tasks\runner.py:124:        store: TaskStore,
+  jarvis\tasks\runner.py:125:        bus: EventBus,
+  jarvis\tasks\runner.py:126:        *,
+  jarvis\tasks\runner.py:127:        harness_manager: _HarnessManagerLike | None = None,
+  jarvis\tasks\runner.py:128:        tts: _TTSLike | None = None,
+> jarvis\tasks\runner.py:129:        tool_executor: _ToolExecutorLike | None = None,
+  jarvis\tasks\runner.py:130:        tool_registry: _ToolRegistryLike | Any = None,
+  jarvis\tasks\runner.py:131:        agent_brain: _AgentBrainLike | None = None,
+  jarvis\tasks\runner.py:132:        auto_approver: _AutoApproverLike | None = None,
+  jarvis\tasks\runner.py:133:        result_sink: Callable[[tuple[str, ...], str, str], Awaitable[None]] | None = None,
+  jarvis\tasks\runner.py:134:        owned_agent_runner: Callable[[str, tuple[str, ...], str, Any], Awaitable[str | None]]
+  jarvis\tasks\runner.py:135:        | None = None,
+  jarvis\tasks\runner.py:136:        workflow_services: Any = None,
+  jarvis\tasks\runner.py:137:        owned_action_guard: Callable[[tuple[str, ...]], Awaitable[None]] | None = None,
+  jarvis\tasks\runner.py:138:    ) -> None:
+  jarvis\tasks\runner.py:139:        self._store = store
+  jarvis\tasks\runner.py:140:        self._bus = bus
+  jarvis\tasks\runner.py:141:        self._harness = harness_manager
+  jarvis\tasks\runner.py:142:        self._tts = tts
+  jarvis\tasks\runner.py:143:        self._executor = tool_executor
+  jarvis\tasks\runner.py:144:        self._tools = tool_registry
+  jarvis\tasks\runner.py:145:        self._brain = agent_brain
+  jarvis\tasks\runner.py:146:        self._approver = auto_approver
+  jarvis\tasks\runner.py:147:        #: ``(tags, text, status)`` after an agent action — where a tagged
+  jarvis\tasks\runner.py:148:        #: task's result also goes (a society agent's routine reports into its
+  jarvis\tasks\runner.py:149:        #: own chat). Optional: tasks never import the society.
+  jarvis\tasks\runner.py:675:        # speech output. The result stays visible as the agent_result step
+  jarvis\tasks\runner.py:676:        # above (and via result_sink in the owner's chat); spoken output is
+  jarvis\tasks\runner.py:677:        # reserved for an explicit opt-in via announce_on_success/failure
+  jarvis\tasks\runner.py:678:        # (handled in run() -> _announce) or an explicit SpeakAction.
+  jarvis\tasks\runner.py:679:
+  jarvis\tasks\runner.py:680:    async def _run_tool_call(
+  jarvis\tasks\runner.py:681:        self,
+  jarvis\tasks\runner.py:682:        task_id: str,
+  jarvis\tasks\runner.py:683:        action: Any,
+  jarvis\tasks\runner.py:684:        cancel_token: CancelToken | None,
+  jarvis\tasks\runner.py:685:    ) -> None:
+  jarvis\tasks\runner.py:686:        if self._executor is None or self._tools is None:
+> jarvis\tasks\runner.py:687:            raise RuntimeError("ToolExecutor or tool registry not configured")
+  jarvis\tasks\runner.py:688:        tool = _lookup_tool(self._tools, action.tool_name)
+  jarvis\tasks\runner.py:689:        if tool is None:
+  jarvis\tasks\runner.py:690:            raise KeyError(f"Tool '{action.tool_name}' not found in registry")
+  jarvis\tasks\runner.py:691:
+  jarvis\tasks\runner.py:692:        seq = await self._store.append_step(
+  jarvis\tasks\runner.py:693:            task_id,
+  jarvis\tasks\runner.py:694:            "action",
+  jarvis\tasks\runner.py:695:            {"kind": "tool_call", "tool_name": action.tool_name, "args": action.args},
+  jarvis\tasks\runner.py:696:        )
+  jarvis\tasks\runner.py:697:        await self._bus.publish(
+  jarvis\tasks\runner.py:698:            TaskStepRecorded(task_id=task_id, seq=seq, kind="action", source_layer="tasks.runner")
+  jarvis\tasks\runner.py:699:        )
+  jarvis\tasks\runner.py:700:        self._check_cancel(cancel_token)
+  jarvis\tasks\runner.py:701:
+  jarvis\tasks\runner.py:702:        result = await self._executor.execute(
+  jarvis\tasks\runner.py:703:            tool,
+  jarvis\tasks\runner.py:704:            dict(action.args),
+  jarvis\tasks\runner.py:705:            user_utterance=f"<task:{task_id}>",
+  jarvis\tasks\runner.py:706:        )
+  jarvis\tasks\runner.py:707:        success = bool(getattr(result, "success", False))
+  jarvis\workflows\runner.py:102:# Protocol stubs for dependency injection
+  jarvis\workflows\runner.py:103:# ----------------------------------------------------------------------
+  jarvis\workflows\runner.py:104:
+  jarvis\workflows\runner.py:105:
+  jarvis\workflows\runner.py:106:class _BrainLike(Protocol):
+  jarvis\workflows\runner.py:107:    async def __call__(self, prompt: str) -> str: ...
+  jarvis\workflows\runner.py:108:
+  jarvis\workflows\runner.py:109:
+  jarvis\workflows\runner.py:110:class _HarnessManagerLike(Protocol):
+  jarvis\workflows\runner.py:111:    async def dispatch(self, name: str, task: Any) -> Any: ...
+  jarvis\workflows\runner.py:112:
+  jarvis\workflows\runner.py:113:
+> jarvis\workflows\runner.py:114:class _ToolExecutorLike(Protocol):
+  jarvis\workflows\runner.py:115:    async def execute(self, tool: Any, args: dict[str, Any], **kwargs: Any) -> Any: ...
+  jarvis\workflows\runner.py:116:
+  jarvis\workflows\runner.py:117:
+  jarvis\workflows\runner.py:118:# ----------------------------------------------------------------------
+  jarvis\workflows\runner.py:119:# Live view onto a BrainManager's tools
+  jarvis\workflows\runner.py:120:# ----------------------------------------------------------------------
+  jarvis\workflows\runner.py:121:
+  jarvis\workflows\runner.py:122:
+  jarvis\workflows\runner.py:123:class BrainToolSurface:
+> jarvis\workflows\runner.py:124:    """Live view of the brain's tool registry AND its ToolExecutor.
+  jarvis\workflows\runner.py:125:
+  jarvis\workflows\runner.py:126:    Serves both ``attach_tools`` arguments — ``attach_tools(surface, surface)``
+  jarvis\workflows\runner.py:127:    — because both sides hang off the same brain reference: ``brain._tools``
+  jarvis\workflows\runner.py:128:    is the registry, ``brain._tool_executor_ref`` the executor.
+  jarvis\workflows\runner.py:129:
+  jarvis\workflows\runner.py:130:    Why a view instead of the dict itself: ``BrainManager.refresh_tools()``
+  jarvis\workflows\runner.py:131:    REPLACES ``_tools`` wholesale, and it fires on every CLI/MCP server that
+  jarvis\workflows\runner.py:132:    connects. A dict captured at wiring time would freeze the workflow runner
+  jarvis\workflows\runner.py:133:    on the tool set from boot. Every lookup here re-reads the current one.
+  jarvis\workflows\runner.py:134:
+  jarvis\workflows\runner.py:135:    The brain reference is a callable, so the bootstrap can wire this up
+  jarvis\workflows\runner.py:136:    before the (deferred) brain build has finished. Until it does, the
+  jarvis\workflows\runner.py:137:    registry simply reads empty and a ``tool_call`` step fails with an honest
+  jarvis\workflows\runner.py:138:    "tool not in registry" instead of silently doing nothing.
+  jarvis\workflows\runner.py:139:    """
+  jarvis\workflows\runner.py:140:
+  jarvis\workflows\runner.py:141:    def __init__(self, brain_ref: Callable[[], Any]) -> None:
+  jarvis\workflows\runner.py:142:        self._brain_ref = brain_ref
+  jarvis\workflows\runner.py:143:
+  jarvis\workflows\runner.py:144:    def _registry(self) -> dict[str, Any]:
+  jarvis\workflows\runner.py:148:    def __contains__(self, name: object) -> bool:
+  jarvis\workflows\runner.py:149:        return name in self._registry()
+  jarvis\workflows\runner.py:150:
+  jarvis\workflows\runner.py:151:    def __getitem__(self, name: str) -> Any:
+  jarvis\workflows\runner.py:152:        return self._registry()[name]
+  jarvis\workflows\runner.py:153:
+  jarvis\workflows\runner.py:154:    def get(self, name: str, default: Any = None) -> Any:
+  jarvis\workflows\runner.py:155:        return self._registry().get(name, default)
+  jarvis\workflows\runner.py:156:
+  jarvis\workflows\runner.py:157:    async def execute(self, tool: Any, args: dict[str, Any], **kwargs: Any) -> Any:
+  jarvis\workflows\runner.py:158:        executor = getattr(self._brain_ref(), "_tool_executor_ref", None)
+  jarvis\workflows\runner.py:159:        if executor is None:
+> jarvis\workflows\runner.py:160:            raise RuntimeError("No ToolExecutor available — the brain is still starting up")
+  jarvis\workflows\runner.py:161:        return await executor.execute(tool, args, **kwargs)
+  jarvis\workflows\runner.py:162:
+  jarvis\workflows\runner.py:163:
+  jarvis\workflows\runner.py:164:# ----------------------------------------------------------------------
+  jarvis\workflows\runner.py:165:# Runner
+  jarvis\workflows\runner.py:166:# ----------------------------------------------------------------------
+  jarvis\workflows\runner.py:167:
+  jarvis\workflows\runner.py:168:
+  jarvis\workflows\runner.py:169:class WorkflowRunner:
+  jarvis\workflows\runner.py:170:    """Executor for WorkflowDefs — one instance per app, many parallel runs."""
+  jarvis\workflows\runner.py:171:
+  jarvis\workflows\runner.py:172:    def __init__(
+  jarvis\workflows\runner.py:173:        self,
+  jarvis\workflows\runner.py:174:        store: WorkflowStore,
+  jarvis\workflows\runner.py:175:        bus: EventBus,
+  jarvis\workflows\runner.py:176:        *,
+  jarvis\workflows\runner.py:177:        brain: _BrainLike | None = None,
+  jarvis\workflows\runner.py:178:        harness_manager: _HarnessManagerLike | None = None,
+  jarvis\workflows\runner.py:179:        tool_registry: Any = None,
+> jarvis\workflows\runner.py:180:        tool_executor: _ToolExecutorLike | None = None,
+  jarvis\workflows\runner.py:181:    ) -> None:
+  jarvis\workflows\runner.py:182:        self._store = store
+  jarvis\workflows\runner.py:183:        self._bus = bus
+  jarvis\workflows\runner.py:184:        self._brain = brain
+  jarvis\workflows\runner.py:185:        self._harness = harness_manager
+  jarvis\workflows\runner.py:186:        self._tools = tool_registry
+  jarvis\workflows\runner.py:187:        self._executor = tool_executor
+  jarvis\workflows\runner.py:188:        #: Keyed by workflow id — see :class:`FailureAnnouncer`.
+  jarvis\workflows\runner.py:189:        self._failures = FailureAnnouncer()
+  jarvis\workflows\runner.py:190:
+  jarvis\workflows\runner.py:191:    # ------------------------------------------------------------------
+  jarvis\workflows\runner.py:192:    # Runtime dependency swap (the BrainManager is only built after the
+  jarvis\workflows\runner.py:193:    # workflow store; we hot-swap it in afterward).
+  jarvis\workflows\runner.py:194:    # ------------------------------------------------------------------
+  jarvis\workflows\runner.py:195:
+  jarvis\workflows\runner.py:196:    def attach_brain(self, brain: _BrainLike) -> None:
+  jarvis\workflows\runner.py:197:        self._brain = brain
+  jarvis\workflows\runner.py:198:
+  jarvis\workflows\runner.py:199:    def attach_harness_manager(self, hm: _HarnessManagerLike) -> None:
+  jarvis\workflows\runner.py:200:        self._harness = hm
+  jarvis\workflows\runner.py:201:
+> jarvis\workflows\runner.py:202:    def attach_tools(self, registry: Any, executor: _ToolExecutorLike) -> None:
+  jarvis\workflows\runner.py:203:        self._tools = registry
+  jarvis\workflows\runner.py:204:        self._executor = executor
+  jarvis\workflows\runner.py:205:
+  jarvis\workflows\runner.py:206:    # ------------------------------------------------------------------
+  jarvis\workflows\runner.py:207:    # Public API
+  jarvis\workflows\runner.py:208:    # ------------------------------------------------------------------
+  jarvis\workflows\runner.py:209:
+  jarvis\workflows\runner.py:210:    async def announce_activation(self, workflow_id: str, enabled: bool) -> None:
+  jarvis\workflows\runner.py:211:        from jarvis.core.events import WorkflowActivationChanged
+  jarvis\workflows\runner.py:212:
+  jarvis\workflows\runner.py:213:        await self._bus.publish(
+  jarvis\workflows\runner.py:214:            WorkflowActivationChanged(
+  jarvis\workflows\runner.py:215:                workflow_id=workflow_id,
+  jarvis\workflows\runner.py:216:                enabled=enabled,
+  jarvis\workflows\runner.py:217:                source_layer="workflows.definition",
+  jarvis\workflows\runner.py:218:            )
+  jarvis\workflows\runner.py:219:        )
+  jarvis\workflows\runner.py:220:
+  jarvis\workflows\runner.py:221:    async def trigger(
+  jarvis\workflows\runner.py:222:        self,
+
+

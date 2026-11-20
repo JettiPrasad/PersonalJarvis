@@ -1985,6 +1985,7 @@ def set_brain_provider_model(
     provider: str,
     *,
     model: str | None = None,
+    fast_model: str | None = None,
     deep_model: str | None = None,
     tool_model: str | None = None,
     cu_model: str | None = None,
@@ -1999,7 +2000,8 @@ def set_brain_provider_model(
     jarvis.toml — otherwise it is lost on the next ``cfg.load_config()``.
 
     Three-layer persist (like ``set_brain_primary`` / ``set_worker_provider``):
-    ``model`` / ``deep_model`` / ``tool_model`` / ``voice`` are pinned in
+    ``model`` / ``fast_model`` / ``deep_model`` / ``tool_model`` / ``voice``
+    are pinned in
     ``config-soll.json``, so a TOML-only write would be reverted by the  # i18n-allow
     drift-guard within 5 minutes (BUG-010 class) — exactly the "I picked a model
     and it flipped back" symptom. We therefore sync config-soll.json too. No ENV  # i18n-allow
@@ -2023,6 +2025,7 @@ def set_brain_provider_model(
     baseline_path = _config_soll_path()  # i18n-allow
     if (
         model is None
+        and fast_model is None
         and deep_model is None
         and tool_model is None
         and cu_model is None
@@ -2055,6 +2058,8 @@ def set_brain_provider_model(
 
         if model is not None:
             block["model"] = model
+        if fast_model is not None:
+            block["fast_model"] = fast_model
         if deep_model is not None:
             block["deep_model"] = deep_model
         if tool_model is not None:
@@ -2079,6 +2084,8 @@ def set_brain_provider_model(
     written: dict[str, object] = {}
     if model is not None:
         written["model"] = model
+    if fast_model is not None:
+        written["fast_model"] = fast_model
     if deep_model is not None:
         written["deep_model"] = deep_model
     if tool_model is not None:
@@ -2090,6 +2097,7 @@ def set_brain_provider_model(
     _sync_brain_provider_model_drift_soll(  # i18n-allow
         provider,
         model=model,
+        fast_model=fast_model,
         deep_model=deep_model,
         tool_model=tool_model,
         cu_model=cu_model,
@@ -3200,6 +3208,7 @@ def _sync_brain_provider_model_drift_soll(  # i18n-allow
     provider: str,
     *,
     model: str | None,
+    fast_model: str | None = None,
     deep_model: str | None,
     tool_model: str | None = None,
     cu_model: str | None = None,
@@ -3217,6 +3226,8 @@ def _sync_brain_provider_model_drift_soll(  # i18n-allow
     values: dict[str, object] = {}
     if model is not None:
         values["model"] = model
+    if fast_model is not None:
+        values["fast_model"] = fast_model
     if deep_model is not None:
         values["deep_model"] = deep_model
     if tool_model is not None:

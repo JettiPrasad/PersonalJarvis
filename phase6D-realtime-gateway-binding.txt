@@ -1,0 +1,13 @@
+﻿
+jarvis\realtime\session.py:1350:    result is the bounded dict ``RealtimeToolBridge`` builds (``success`` /
+jarvis\realtime\session.py:2614:                from jarvis.realtime.tools import RealtimeToolBridge
+jarvis\realtime\session.py:2617:                    tool_bridge = RealtimeToolBridge.from_supervisor_gateway(
+jarvis\realtime\session.py:2624:                    tool_bridge = RealtimeToolBridge.from_supervisor_gateway(
+jarvis\realtime\session.py:11428:                    "RealtimeToolError",
+jarvis\realtime\tools.py:494:class RealtimeToolBridge:
+jarvis\realtime\tools.py:517:        self._gateway = gateway
+jarvis\realtime\tools.py:546:    ) -> RealtimeToolBridge | None:
+jarvis\realtime\tools.py:560:    def from_brain(cls, _brain: Any, *, language: str) -> RealtimeToolBridge | None:
+jarvis\realtime\tools.py:1160:__all__ = ["RealtimeToolBridge"]
+
+

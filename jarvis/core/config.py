@@ -836,6 +836,7 @@ class BrainProviderConfig(BaseModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True)
 
     model: str | None = None
+    fast_model: str | None = None  # Optional latency-first model; falls back to model.
     deep_model: str | None = None  # Optional: stronger reasoning model
     # Canonical model for tool-bearing turns. ``cu_model`` remains a
     # compatibility alias for installations predating the Tool Model rename.

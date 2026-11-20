@@ -1,0 +1,505 @@
+﻿
+  jarvis\brain\factory.py:118:    "society-status",
+  jarvis\brain\factory.py:119:    "message-agent",
+  jarvis\brain\factory.py:120:    # Skills-Brain-Integration: Brain-callable executor for installed user
+> jarvis\brain\factory.py:121:    # skills. D9-recursion-protection is structural — SkillRunner is constructed
+  jarvis\brain\factory.py:122:    # without a tool_registry that would re-expose run-skill recursively.
+  jarvis\brain\factory.py:123:    # Available to BOTH Router-Tier (here) and in Wave 4: bypasses the
+  jarvis\brain\factory.py:124:    # Jarvis-Agent worker because the worker itself has no skill layer.
+  jarvis\brain\factory.py:125:    "run-skill",
+  jarvis\brain\factory.py:126:    # Skill authoring by voice/chat (2026-08-18): the brain writes a NEW skill
+  jarvis\brain\factory.py:1788:        from jarvis.skills.bootstrap import ensure_user_skills_dir
+  jarvis\brain\factory.py:1789:        from jarvis.skills.prefs import load_state_overrides
+  jarvis\brain\factory.py:1790:        from jarvis.skills.registry import SkillRegistry
+> jarvis\brain\factory.py:1791:        from jarvis.skills.runner import SkillRunner
+  jarvis\brain\factory.py:1792:        from jarvis.skills.skill_context import (
+  jarvis\brain\factory.py:1793:            SkillContext,
+  jarvis\brain\factory.py:1794:            set_skill_context,
+  jarvis\brain\factory.py:1795:            try_get_skill_context,
+  jarvis\brain\factory.py:1796:        )
+  jarvis\brain\factory.py:1806:            set_skill_context(
+  jarvis\brain\factory.py:1807:                SkillContext(
+  jarvis\brain\factory.py:1808:                    registry=_registry,
+> jarvis\brain\factory.py:1809:                    runner=SkillRunner(registry=_registry, tool_registry={}, bus=bus),
+  jarvis\brain\factory.py:1810:                )
+  jarvis\brain\factory.py:1811:            )
+  jarvis\brain\factory.py:1812:            log.info(
+  jarvis\brain\factory.py:1813:                "Skill context set at brain build time (%d skills from %s)",
+  jarvis\brain\factory.py:1814:                len(_registry.list()),
+  jarvis\brain\manager.py:1986:    (``{"query": …, "results": [{"title", "snippet", …}]}``), not a spoken
+  jarvis\brain\manager.py:1987:    sentence. A properly-invoked tool call re-injects that data for a follow-up
+  jarvis\brain\manager.py:1988:    brain turn that phrases it; the leaked-recovery shortcut
+> jarvis\brain\manager.py:1989:    (:meth:`BrainManager._recover_leaked_tool`) has no such turn, so it used to
+  jarvis\brain\manager.py:1990:    return ``str(result.output)`` — a ``{``-prefixed Python repr. The streaming
+  jarvis\brain\manager.py:1991:    guard :func:`_looks_like_tool_use_leak` then mistook that ANSWER for ANOTHER
+  jarvis\brain\manager.py:1992:    leaked tool_use block, dropped it, and the user heard the canned
+  jarvis\brain\manager.py:1993:    "Ich habe die Aktion erkannt, konnte sie aber nicht ausführen." even though
+  jarvis\brain\manager.py:1994:    the search had succeeded.
+  jarvis\brain\manager.py:2089:    instead of invoking it; in the streaming voice path that JSON would be
+  jarvis\brain\manager.py:2090:    spoken (scrubbed to silence) and the action would never run. This recovers
+  jarvis\brain\manager.py:2091:    the call so it can be executed deterministically (see
+> jarvis\brain\manager.py:2092:    :meth:`BrainManager._recover_leaked_tool`).
+  jarvis\brain\manager.py:2093:    """
+  jarvis\brain\manager.py:2094:    calls = extract_leaked_tool_calls(text)
+  jarvis\brain\manager.py:2095:    if calls:
+  jarvis\brain\manager.py:2096:        call = calls[0]
+  jarvis\brain\manager.py:2097:        return str(call["name"]), dict(call.get("input") or {})
+  jarvis\brain\manager.py:5205:        """
+  jarvis\brain\manager.py:5206:        # ``_live_tool_names`` is the honest-refusal source and deliberately
+  jarvis\brain\manager.py:5207:        # includes ``_local_action_tools``. Those are hidden from the router
+> jarvis\brain\manager.py:5208:        # schema on purpose (see ``_run_local_action_fast_path``) and run
+  jarvis\brain\manager.py:5209:        # BEFORE the model gets the turn, so naming them here would hand it
+  jarvis\brain\manager.py:5210:        # five tool names no provider request carries.
+  jarvis\brain\manager.py:5211:        hidden = set(getattr(self, "_local_action_tools", None) or {})
+  jarvis\brain\manager.py:5212:        names = [n for n in self._live_tool_names() if n not in hidden]
+  jarvis\brain\manager.py:5213:        if not names:
+  jarvis\brain\manager.py:5421:            log.debug("evidence gate degraded to PASS", exc_info=True)
+  jarvis\brain\manager.py:5422:            return EvidenceVerdict(kind="pass")
+  jarvis\brain\manager.py:5423:
+> jarvis\brain\manager.py:5424:    async def _prefetch_activity_block(
+  jarvis\brain\manager.py:5425:        self, tool_name: str, user_text: str, *, trace_id: Any = None,
+  jarvis\brain\manager.py:5426:    ) -> str:
+  jarvis\brain\manager.py:5427:        """Deterministically run the safe, read-only awareness-recall tool.
+  jarvis\brain\manager.py:5428:
+  jarvis\brain\manager.py:5429:        The evidence gate's ``activity`` domain mandates ``awareness-recall``,
+  jarvis\brain\manager.py:6501:        except Exception:  # noqa: BLE001
+  jarvis\brain\manager.py:6502:            log.debug("SkillInvoked publish failed", exc_info=True)
+  jarvis\brain\manager.py:6503:
+> jarvis\brain\manager.py:6504:    async def _maybe_dispatch_skill_mission(
+  jarvis\brain\manager.py:6505:        self, user_text: str, *, trace_id: UUID | None = None
+  jarvis\brain\manager.py:6506:    ) -> str | None:
+  jarvis\brain\manager.py:6507:        """Dispatch an ``execution: mission`` skill as a worker brief (AD-S5).
+  jarvis\brain\manager.py:6508:
+  jarvis\brain\manager.py:6509:        Returns the optimistic ACK string when the mission was dispatched, or
+  jarvis\brain\manager.py:7172:            log.debug("plugin usage-card block failed; omitting", exc_info=True)
+  jarvis\brain\manager.py:7173:            return ""
+  jarvis\brain\manager.py:7174:
+> jarvis\brain\manager.py:7175:    async def _run_navigation_fast_path(
+  jarvis\brain\manager.py:7176:        self,
+  jarvis\brain\manager.py:7177:        user_text: str,
+  jarvis\brain\manager.py:7178:        *,
+  jarvis\brain\manager.py:7179:        trace_id: UUID | None = None,
+  jarvis\brain\manager.py:7180:    ) -> str | None:
+  jarvis\brain\manager.py:7270:        except Exception:  # noqa: BLE001 - optional surface, never fatal
+  jarvis\brain\manager.py:7271:            return False
+  jarvis\brain\manager.py:7272:
+> jarvis\brain\manager.py:7273:    async def _run_society_inventory_fast_path(
+  jarvis\brain\manager.py:7274:        self, user_text: str, *, trace_id: UUID | None = None,
+  jarvis\brain\manager.py:7275:    ) -> str | None:
+  jarvis\brain\manager.py:7276:        """Answer a plain roster question from the actual read-only tool.
+  jarvis\brain\manager.py:7277:
+  jarvis\brain\manager.py:7278:        This happens before generic routing, acknowledgements and worker
+  jarvis\brain\manager.py:9014:            f"{context}"
+  jarvis\brain\manager.py:9015:        )
+  jarvis\brain\manager.py:9016:
+> jarvis\brain\manager.py:9017:    async def _run_local_action_fast_path(
+  jarvis\brain\manager.py:9018:        self,
+  jarvis\brain\manager.py:9019:        user_text: str,
+  jarvis\brain\manager.py:9020:        *,
+  jarvis\brain\manager.py:9021:        trace_id: UUID | None = None,
+  jarvis\brain\manager.py:9022:    ) -> str | None:
+  jarvis\brain\manager.py:9232:                bg_tasks = set()
+  jarvis\brain\manager.py:9233:                self._cu_background_tasks = bg_tasks
+  jarvis\brain\manager.py:9234:            task = asyncio.create_task(
+> jarvis\brain\manager.py:9235:                self._run_computer_use_background(
+  jarvis\brain\manager.py:9236:                    tool=tool,
+  jarvis\brain\manager.py:9237:                    harness_name=harness_name,
+  jarvis\brain\manager.py:9238:                    # A follow-up/correction turn carries no task of its own —
+  jarvis\brain\manager.py:9239:                    # the goal inherits the recent turns that defined it.
+  jarvis\brain\manager.py:9240:                    prompt=self._cu_goal_with_context(plan.prompt or user_text),
+  jarvis\brain\manager.py:9314:        note = note.strip()
+  jarvis\brain\manager.py:9315:        return note[:300] if note else None
+  jarvis\brain\manager.py:9316:
+> jarvis\brain\manager.py:9317:    async def _run_computer_use_background(
+  jarvis\brain\manager.py:9318:        self,
+  jarvis\brain\manager.py:9319:        *,
+  jarvis\brain\manager.py:9320:        tool: Any,
+  jarvis\brain\manager.py:9321:        harness_name: str,
+  jarvis\brain\manager.py:9322:        prompt: str,
+  jarvis\brain\manager.py:9327:    ) -> None:
+  jarvis\brain\manager.py:9328:        """Run the Computer-Use harness off the voice turn and speak the result.
+  jarvis\brain\manager.py:9329:
+> jarvis\brain\manager.py:9330:        Launched fire-and-forget by ``_run_local_action_fast_path`` so the spoken
+  jarvis\brain\manager.py:9331:        turn ACKs immediately (AD-OE1) instead of blocking up to ~31 s on the
+  jarvis\brain\manager.py:9332:        harness. The outcome — success, failure, or timeout — is ALWAYS surfaced
+  jarvis\brain\manager.py:9333:        as an ``AnnouncementRequested(kind="completion")`` readback
+  jarvis\brain\manager.py:9334:        (AD-OE5/OE6: zero silent drops). Never raises — a background-task crash
+  jarvis\brain\manager.py:9335:        must not leak into the event loop.
+  jarvis\brain\manager.py:9671:            bg_tasks = set()
+  jarvis\brain\manager.py:9672:            self._cu_background_tasks = bg_tasks
+  jarvis\brain\manager.py:9673:        task = asyncio.create_task(
+> jarvis\brain\manager.py:9674:            self._run_wiki_ingest_background(
+  jarvis\brain\manager.py:9675:                tool=tool,
+  jarvis\brain\manager.py:9676:                text=content,
+  jarvis\brain\manager.py:9677:                user_text=user_text,
+  jarvis\brain\manager.py:9678:                trace_id=tid,
+  jarvis\brain\manager.py:9679:                lang=lang,
+  jarvis\brain\manager.py:9723:            reason = reason[:80].rstrip()
+  jarvis\brain\manager.py:9724:        return reason
+  jarvis\brain\manager.py:9725:
+> jarvis\brain\manager.py:9726:    async def _run_wiki_ingest_background(
+  jarvis\brain\manager.py:9727:        self,
+  jarvis\brain\manager.py:9728:        *,
+  jarvis\brain\manager.py:9729:        tool: Any,
+  jarvis\brain\manager.py:9730:        text: str,
+  jarvis\brain\manager.py:9731:        user_text: str,
+  jarvis\brain\manager.py:9735:        """Run wiki-ingest off the voice turn and announce the outcome.
+  jarvis\brain\manager.py:9736:
+  jarvis\brain\manager.py:9737:        Never raises; ALWAYS announces (zero silent drops) — mirrors
+> jarvis\brain\manager.py:9738:        :meth:`_run_computer_use_background`. Nothing here is
+  jarvis\brain\manager.py:9739:        user-cancellable, so there is no cancel branch.
+  jarvis\brain\manager.py:9740:        """
+  jarvis\brain\manager.py:9741:        out: str
+  jarvis\brain\manager.py:9742:        diag: str | None = None
+  jarvis\brain\manager.py:9743:        try:
+  jarvis\brain\manager.py:10081:            self._pending_voice_confirm.tool_name, tid, lang,
+  jarvis\brain\manager.py:10082:        )
+  jarvis\brain\manager.py:10083:
+> jarvis\brain\manager.py:10084:    async def _resume_voice_confirm(self, user_text: str) -> str | None:
+  jarvis\brain\manager.py:10085:        """Turn N+1: classify the user's yes/no and resolve the pending action.
+  jarvis\brain\manager.py:10086:
+  jarvis\brain\manager.py:10087:        Returns the spoken OUTCOME when the turn is consumed by the confirmation;
+  jarvis\brain\manager.py:10088:        returns ``None`` when the pending action is dropped and the utterance must
+  jarvis\brain\manager.py:10089:        be processed as a normal turn (the user said something unrelated — they
+  jarvis\brain\manager.py:10224:            hints.insert(0, "Conversation context (recent turns, newest last):")
+  jarvis\brain\manager.py:10225:        return hints
+  jarvis\brain\manager.py:10226:
+> jarvis\brain\manager.py:10227:    async def _force_spawn_worker(
+  jarvis\brain\manager.py:10228:        self,
+  jarvis\brain\manager.py:10229:        user_text: str,
+  jarvis\brain\manager.py:10230:        *,
+  jarvis\brain\manager.py:10231:        trace_id: UUID | None = None,
+  jarvis\brain\manager.py:10232:        source_layer: str | None = None,
+  jarvis\brain\manager.py:10320:            )
+  jarvis\brain\manager.py:10321:        return str(result.output or "")
+  jarvis\brain\manager.py:10322:
+> jarvis\brain\manager.py:10323:    async def _recover_leaked_spawn(
+  jarvis\brain\manager.py:10324:        self,
+  jarvis\brain\manager.py:10325:        response_text: str,
+  jarvis\brain\manager.py:10326:        *,
+  jarvis\brain\manager.py:10327:        user_text: str,
+  jarvis\brain\manager.py:10328:        trace_id: UUID,
+  jarvis\brain\manager.py:10339:        force-spawn heuristic (which stays strict).
+  jarvis\brain\manager.py:10340:
+  jarvis\brain\manager.py:10341:        If ``response_text`` carries such a leaked call, run it through the same
+> jarvis\brain\manager.py:10342:        tool path ``_force_spawn_worker`` uses and return the spawn ACK;
+  jarvis\brain\manager.py:10343:        otherwise return ``None`` (caller keeps the original text).
+  jarvis\brain\manager.py:10344:        """
+  jarvis\brain\manager.py:10345:        leaked = _extract_leaked_spawn_call(response_text)
+  jarvis\brain\manager.py:10346:        if leaked is None:
+  jarvis\brain\manager.py:10347:            return None
+  jarvis\brain\manager.py:10399:            )
+  jarvis\brain\manager.py:10400:        return _safe_recovered_text(result.output or "")
+  jarvis\brain\manager.py:10401:
+> jarvis\brain\manager.py:10402:    async def _recover_leaked_tool(
+  jarvis\brain\manager.py:10403:        self,
+  jarvis\brain\manager.py:10404:        response_text: str,
+  jarvis\brain\manager.py:10405:        *,
+  jarvis\brain\manager.py:10406:        user_text: str,
+  jarvis\brain\manager.py:10407:        trace_id: UUID,
+  jarvis\brain\manager.py:10412:        Root cause (live repro 2026-05-25, voice "oeffne den Editor"): Gemini
+  jarvis\brain\manager.py:10413:        emits the ``tool_use`` block (``open_app`` / ``dispatch_to_harness`` /
+  jarvis\brain\manager.py:10414:        ``cli_*`` …) as response *text* instead of invoking it. The
+> jarvis\brain\manager.py:10415:        spawn-only :meth:`_recover_leaked_spawn` ignored every non-spawn tool,
+  jarvis\brain\manager.py:10416:        so the raw JSON reached TTS (scrubbed to silence) and the action never
+  jarvis\brain\manager.py:10417:        ran — while plain chit-chat (no tool) worked fine.
+  jarvis\brain\manager.py:10418:
+  jarvis\brain\manager.py:10419:        ``spawn_worker`` keeps its specialised path (history hints, ACK).
+  jarvis\brain\manager.py:10420:        Every other leaked tool runs through the same ``ToolExecutor`` a
+  jarvis\brain\manager.py:10426:            return None
+  jarvis\brain\manager.py:10427:        name, inp = parsed
+  jarvis\brain\manager.py:10428:        if name == "spawn_worker":
+> jarvis\brain\manager.py:10429:            return await self._recover_leaked_spawn(
+  jarvis\brain\manager.py:10430:                response_text,
+  jarvis\brain\manager.py:10431:                user_text=user_text,
+  jarvis\brain\manager.py:10432:                trace_id=trace_id,
+  jarvis\brain\manager.py:10433:                allowed_tools=allowed_tools,
+  jarvis\brain\manager.py:10434:            )
+  jarvis\brain\manager.py:10944:        # the pending action is dropped and this utterance runs as a normal turn).
+  jarvis\brain\manager.py:10945:        screen_context = None
+  jarvis\brain\manager.py:10946:        if self._pending_voice_confirm is not None:
+> jarvis\brain\manager.py:10947:            resumed = await self._resume_voice_confirm(user_text)
+  jarvis\brain\manager.py:10948:            if resumed is not None:
+  jarvis\brain\manager.py:10949:                await self._record_response_side_effects(
+  jarvis\brain\manager.py:10950:                    user_text=user_text, response_text=resumed,
+  jarvis\brain\manager.py:10951:                    use_history=use_history, trace_id=turn_trace_id,
+  jarvis\brain\manager.py:10952:                )
+  jarvis\brain\manager.py:10988:            )
+  jarvis\brain\manager.py:10989:            return confirmation
+  jarvis\brain\manager.py:10990:
+> jarvis\brain\manager.py:10991:        society_reply = await self._run_society_inventory_fast_path(
+  jarvis\brain\manager.py:10992:            user_text, trace_id=turn_trace_id,
+  jarvis\brain\manager.py:10993:        )
+  jarvis\brain\manager.py:10994:        if society_reply is not None:
+  jarvis\brain\manager.py:10995:            await self._record_response_side_effects(
+  jarvis\brain\manager.py:10996:                user_text=user_text, response_text=society_reply,
+  jarvis\brain\manager.py:11253:            # with the rendered instructions as the brief and return the
+  jarvis\brain\manager.py:11254:            # optimistic ACK. Falls through to the inline path when the
+  jarvis\brain\manager.py:11255:            # dispatch is not possible (AD-OE6: no silent drop).
+> jarvis\brain\manager.py:11256:            mission_reply = await self._maybe_dispatch_skill_mission(
+  jarvis\brain\manager.py:11257:                user_text, trace_id=turn_trace_id,
+  jarvis\brain\manager.py:11258:            )
+  jarvis\brain\manager.py:11259:            if mission_reply is not None:
+  jarvis\brain\manager.py:11260:                await self._record_response_side_effects(
+  jarvis\brain\manager.py:11261:                    user_text=user_text,
+  jarvis\brain\manager.py:11311:            and self._skill_turn_match is None
+  jarvis\brain\manager.py:11312:            and not self._agentic_ide_owns_turn(user_text)
+  jarvis\brain\manager.py:11313:        ):
+> jarvis\brain\manager.py:11314:            local_action = await self._run_local_action_fast_path(
+  jarvis\brain\manager.py:11315:                user_text, trace_id=turn_trace_id,
+  jarvis\brain\manager.py:11316:            )
+  jarvis\brain\manager.py:11317:            if local_action is not None:
+  jarvis\brain\manager.py:11318:                await self._record_response_side_effects(
+  jarvis\brain\manager.py:11319:                    user_text=user_text,
+  jarvis\brain\manager.py:11328:        # gate — which would refuse "zeig die Socials" because 'social' is an
+  jarvis\brain\manager.py:11329:        # external-integration marker — and before force-spawn. Pure regex, no
+  jarvis\brain\manager.py:11330:        # LLM (AP-11). See ADR-0011 amendment "Navigate tool".
+> jarvis\brain\manager.py:11331:        nav_reply = await self._run_navigation_fast_path(
+  jarvis\brain\manager.py:11332:            user_text, trace_id=turn_trace_id,
+  jarvis\brain\manager.py:11333:        )
+  jarvis\brain\manager.py:11334:        if nav_reply is not None:
+  jarvis\brain\manager.py:11335:            await self._record_response_side_effects(
+  jarvis\brain\manager.py:11336:                user_text=user_text,
+  jarvis\brain\manager.py:11445:            # explicit "spawn an agent for this" still spawns.
+  jarvis\brain\manager.py:11446:            forced_spawn = None
+  jarvis\brain\manager.py:11447:        else:
+> jarvis\brain\manager.py:11448:            forced_spawn = await self._force_spawn_worker(
+  jarvis\brain\manager.py:11449:                user_text, trace_id=turn_trace_id, source_layer=source_layer,
+  jarvis\brain\manager.py:11450:            )
+  jarvis\brain\manager.py:11451:        if forced_spawn is not None:
+  jarvis\brain\manager.py:11452:            # Bug fix 2026-04-30: history update also in the force-spawn path.
+  jarvis\brain\manager.py:11453:            # Previously returned directly → main Jarvis had no memory on the
+  jarvis\brain\manager.py:11511:                # dependency on its tool-calling discretion; the honest-fallback
+  jarvis\brain\manager.py:11512:                # guard is intentionally left disarmed because the data is
+  jarvis\brain\manager.py:11513:                # already in hand.
+> jarvis\brain\manager.py:11514:                block = await self._prefetch_activity_block(
+  jarvis\brain\manager.py:11515:                    verdict.tool_name, user_text, trace_id=turn_trace_id,
+  jarvis\brain\manager.py:11516:                )
+  jarvis\brain\manager.py:11517:                if block:
+  jarvis\brain\manager.py:11518:                    self._evidence_directive = (
+  jarvis\brain\manager.py:11519:                        "The user is asking what they had open / were doing on "
+  jarvis\brain\manager.py:12787:        queue: asyncio.Queue[str | None] = asyncio.Queue()
+  jarvis\brain\manager.py:12788:        sentinel: str | None = None
+  jarvis\brain\manager.py:12789:        # generate() returns the FINAL text — recovery-corrected when a leaked
+> jarvis\brain\manager.py:12790:        # tool_use was executed (see _recover_leaked_tool). Streaming previously
+  jarvis\brain\manager.py:12791:        # discarded this (BUG-028 pattern), so a leaked action-tool reached TTS
+  jarvis\brain\manager.py:12792:        # as raw JSON and the action was lost. We capture it here.
+  jarvis\brain\manager.py:12793:        holder: dict[str, str | None] = {"final": None}
+  jarvis\brain\manager.py:12794:        context = tuple(
+  jarvis\brain\manager.py:12795:            str(message.content or "")
+  jarvis\realtime\tools.py:879:                        name, language=self._language
+  jarvis\realtime\tools.py:880:                    ),
+  jarvis\realtime\tools.py:881:                }
+> jarvis\realtime\tools.py:882:            result = await self._execute_confirmed(pending.trace_id)
+  jarvis\realtime\tools.py:883:            self._pending = None
+  jarvis\realtime\tools.py:884:            response = _bounded_result(
+  jarvis\realtime\tools.py:885:                bool(getattr(result, "success", False)),
+  jarvis\realtime\tools.py:886:                getattr(result, "output", None),
+  jarvis\realtime\tools.py:887:                getattr(result, "error", None),
+  jarvis\realtime\tools.py:892:            return name, response
+  jarvis\realtime\tools.py:893:
+  jarvis\realtime\tools.py:894:        trace_id = trace_id or uuid4()
+> jarvis\realtime\tools.py:895:        result = await self._execute_tool(name, arguments, trace_id)
+  jarvis\realtime\tools.py:896:        if (
+  jarvis\realtime\tools.py:897:            getattr(result, "error", None) == VOICE_CONFIRM_SENTINEL
+  jarvis\realtime\tools.py:898:            and isinstance(getattr(result, "output", None), dict)
+  jarvis\realtime\tools.py:899:        ):
+  jarvis\realtime\tools.py:900:            self._pending = _PendingConfirmation(trace_id=trace_id, tool_name=name)
+  jarvis\realtime\tools.py:921:            getattr(result, "error", None),
+  jarvis\realtime\tools.py:922:        )
+  jarvis\realtime\tools.py:923:
+> jarvis\realtime\tools.py:924:    async def _execute_tool(
+  jarvis\realtime\tools.py:925:        self,
+  jarvis\realtime\tools.py:926:        name: str,
+  jarvis\realtime\tools.py:927:        arguments: dict[str, Any],
+  jarvis\realtime\tools.py:928:        trace_id: UUID,
+  jarvis\realtime\tools.py:929:    ) -> Any:
+  jarvis\realtime\tools.py:955:            rationale="Realtime model requested an available Jarvis tool.",
+  jarvis\realtime\tools.py:956:        )
+  jarvis\realtime\tools.py:957:
+> jarvis\realtime\tools.py:958:    async def _execute_confirmed(self, trace_id: UUID) -> Any:
+  jarvis\realtime\tools.py:959:        if self._gateway is not None:
+  jarvis\realtime\tools.py:960:            return await self._gateway.execute_confirmed(
+  jarvis\realtime\tools.py:961:                trace_id,
+  jarvis\realtime\tools.py:962:                SupervisorToolRequest(
+  jarvis\realtime\tools.py:963:                    trace_id=trace_id,
+  jarvis\skills\cli.py:160:    # parallel by B1/B2. We do best-effort.
+  jarvis\skills\cli.py:161:    try:
+  jarvis\skills\cli.py:162:        from jarvis.core.bus import EventBus
+> jarvis\skills\cli.py:163:        from jarvis.skills.runner import SkillRunner  # type: ignore
+  jarvis\skills\cli.py:164:    except Exception as e:  # noqa: BLE001
+> jarvis\skills\cli.py:165:        print(f"[info] SkillRunner not available: {e}")
+  jarvis\skills\cli.py:166:        print("[info] Running requires Phase-1c-B1 + B2 (tool registry + MCP).")
+  jarvis\skills\cli.py:167:        print(f"[info] Dry run: skill '{name}' would run with triggers "
+  jarvis\skills\cli.py:168:              f"{[t.type for t in match.frontmatter.triggers]}")
+  jarvis\skills\cli.py:169:        return 0
+  jarvis\skills\cli.py:170:
+  jarvis\skills\cli.py:187:                combined_registry = reg  # last one wins, fallback pattern
+  jarvis\skills\cli.py:188:                if reg.get(name) is not None:
+  jarvis\skills\cli.py:189:                    break
+> jarvis\skills\cli.py:190:        runner = SkillRunner(registry=combined_registry, bus=bus)  # type: ignore[call-arg]
+  jarvis\skills\cli.py:191:        result = await runner.run(match)  # type: ignore[attr-defined]
+  jarvis\skills\cli.py:192:    except Exception as e:  # noqa: BLE001
+  jarvis\skills\cli.py:193:        print(f"[error] Skill run failed: {e}")
+  jarvis\skills\cli.py:194:        return 1
+  jarvis\skills\cli.py:195:
+> jarvis\skills\runner.py:1:"""SkillRunner: renders the body (Jinja2 sandbox) + executes tool lines.
+  jarvis\skills\runner.py:2:
+  jarvis\skills\runner.py:3:Body convention:
+  jarvis\skills\runner.py:4:    Normal Markdown/prose content.
+  jarvis\skills\runner.py:5:
+  jarvis\skills\runner.py:6:    TOOL: <tool-name> {"arg": "value"}
+  jarvis\skills\runner.py:100:    risk_tier: RiskTier
+  jarvis\skills\runner.py:101:
+  jarvis\skills\runner.py:102:
+> jarvis\skills\runner.py:103:class SkillRunner:
+  jarvis\skills\runner.py:104:    """Runtime executor for skills."""
+  jarvis\skills\runner.py:105:
+  jarvis\skills\runner.py:106:    def __init__(
+  jarvis\skills\runner.py:107:        self,
+  jarvis\skills\runner.py:108:        registry: Any,
+  jarvis\skills\schema.py:212:
+  jarvis\skills\schema.py:213:@dataclass(frozen=True, slots=True)
+  jarvis\skills\schema.py:214:class SkillResult:
+> jarvis\skills\schema.py:215:    """The overall result of a SkillRunner.run()."""
+  jarvis\skills\schema.py:216:    skill_name: str
+  jarvis\skills\schema.py:217:    success: bool
+  jarvis\skills\schema.py:218:    steps: tuple[dict[str, Any], ...] = field(default_factory=tuple)
+  jarvis\skills\schema.py:219:    rendered_body: str = ""
+  jarvis\skills\schema.py:220:    error: str | None = None
+  jarvis\skills\schema.py:347:
+  jarvis\skills\schema.py:348:    Complementary to SkillStarted: SkillDirectTriggered marks the
+  jarvis\skills\schema.py:349:    *activation decision* (brain bypassed), SkillStarted marks the
+> jarvis\skills\schema.py:350:    actual run start in the SkillRunner. Forward-compatible with the
+  jarvis\skills\schema.py:351:    awareness layer (A0-A5) via ``trigger_type`` as the activation-path
+  jarvis\skills\schema.py:352:    discriminator.
+  jarvis\skills\schema.py:353:    """
+  jarvis\skills\schema.py:354:    skill_name: str = ""
+  jarvis\skills\schema.py:355:    trigger_type: str = ""   # "voice_direct" | "hotkey" | "cron"
+  jarvis\skills\skill_context.py:3:Modeled on: ``jarvis/harness/computer_use_context.py``.
+  jarvis\skills\skill_context.py:4:
+  jarvis\skills\skill_context.py:5:The speech pipeline (pre-brain hook) and the ``run_skill`` tool need
+> jarvis\skills\skill_context.py:6:access to SkillRegistry + SkillRunner. Both components are instantiated at
+  jarvis\skills\skill_context.py:7:different places (BrainManager factory vs. pipeline bootstrap), and the
+  jarvis\skills\skill_context.py:8:plugin tools are loaded via ``entry_points`` without args. Instead of
+  jarvis\skills\skill_context.py:9:threading cumbersome DI through every layer, we keep
+  jarvis\skills\skill_context.py:10:a process-wide context.
+  jarvis\skills\skill_context.py:11:
+  jarvis\skills\skill_context.py:21:
+  jarvis\skills\skill_context.py:22:if TYPE_CHECKING:
+  jarvis\skills\skill_context.py:23:    from .registry import SkillRegistry
+> jarvis\skills\skill_context.py:24:    from .runner import SkillRunner
+  jarvis\skills\skill_context.py:25:
+  jarvis\skills\skill_context.py:26:
+  jarvis\skills\skill_context.py:27:@dataclass
+  jarvis\skills\skill_context.py:28:class SkillContext:
+  jarvis\skills\skill_context.py:29:    """All deps of the skill path in one place."""
+  jarvis\skills\skill_context.py:30:    registry: SkillRegistry
+> jarvis\skills\skill_context.py:31:    runner: SkillRunner
+  jarvis\skills\skill_context.py:32:
+  jarvis\skills\skill_context.py:33:
+  jarvis\skills\skill_context.py:34:_CONTEXT: SkillContext | None = None
+  jarvis\skills\skill_context.py:35:
+  jarvis\skills\skill_context.py:36:
+  jarvis\skills\__init__.py:3:Skills are SKILL.md files with a YAML frontmatter + body. They are
+  jarvis\skills\__init__.py:4:loaded from the skill root directory (`user_skills_dir()`, typically
+  jarvis\skills\__init__.py:5:`%LOCALAPPDATA%\Jarvis\skills`), validated, held in the `SkillRegistry`,
+> jarvis\skills\__init__.py:6:and executed by the `SkillRunner`.
+  jarvis\skills\__init__.py:7:
+  jarvis\skills\__init__.py:8:Unlike plugins (entry_points), skills are **files** — no
+  jarvis\skills\__init__.py:9:`pip install` needed, hot-reload via watchdog, voice/hotkey/cron triggers.
+  jarvis\skills\__init__.py:10:"""
+  jarvis\skills\__init__.py:11:from __future__ import annotations
+  jarvis\skills\__init__.py:14:from .lifecycle import LifecycleManager
+  jarvis\skills\__init__.py:15:from .loader import discover_skills, parse_skill
+  jarvis\skills\__init__.py:16:from .registry import SkillRegistry
+> jarvis\skills\__init__.py:17:from .runner import SkillRunner
+  jarvis\skills\__init__.py:18:from .schema import (
+  jarvis\skills\__init__.py:19:    Skill,
+  jarvis\skills\__init__.py:20:    SkillCompleted,
+  jarvis\skills\__init__.py:21:    SkillFailed,
+  jarvis\skills\__init__.py:22:    SkillFrontmatter,
+  jarvis\skills\__init__.py:42:    "SkillFailed",
+  jarvis\skills\__init__.py:43:    "SkillResult",
+  jarvis\skills\__init__.py:44:    "SkillRegistry",
+> jarvis\skills\__init__.py:45:    "SkillRunner",
+  jarvis\skills\__init__.py:46:    "TriggerMatcher",
+  jarvis\skills\__init__.py:47:    "LifecycleManager",
+  jarvis\skills\__init__.py:48:    "ValidationReport",
+  jarvis\skills\__init__.py:49:    "validate_skill",
+  jarvis\skills\__init__.py:50:    "parse_skill",
+  jarvis\society\learning.py:406:        self._agent_id = agent_id
+  jarvis\society\learning.py:407:
+  jarvis\society\learning.py:408:    async def execute(self, args: dict[str, Any], ctx: Any) -> ToolResult:
+> jarvis\society\learning.py:409:        from jarvis.skills.runner import SkillRunner
+  jarvis\society\learning.py:410:
+  jarvis\society\learning.py:411:        rt = self._runtime
+  jarvis\society\learning.py:412:        caller = await rt.roster.get(self._agent_id)
+  jarvis\society\learning.py:413:        if caller is None or caller.state is not AgentState.ACTIVE:
+  jarvis\society\learning.py:414:            return ToolResult(success=False, output=None, error="caller is not an active agent")
+  jarvis\society\learning.py:425:                error=f"{FailureReason.TARGET_UNKNOWN}: no learned skill {key!r} (known: {known})",
+  jarvis\society\learning.py:426:            )
+  jarvis\society\learning.py:427:        try:
+> jarvis\society\learning.py:428:            runner = SkillRunner(skills.registry, {}, None, None)
+  jarvis\society\learning.py:429:            instructions = runner.render_instructions(skill, args={})
+  jarvis\society\learning.py:430:        except Exception as exc:  # noqa: BLE001 — a broken skill is reported, not raised
+  jarvis\society\learning.py:431:            return ToolResult(
+  jarvis\society\learning.py:432:                success=False,
+  jarvis\society\learning.py:433:                output={"reason": str(FailureReason.INTERNAL_ERROR)},
+  jarvis\ui\desktop_app.py:2388:            # TaskRunner had (deep-dive H-02, server.py:3224), fixed the same
+  jarvis\ui\desktop_app.py:2389:            # way. Both attachments are references, not work: the
+  jarvis\ui\desktop_app.py:2390:            # HarnessManager ctor only zeroes four fields (entry-point scan
+> jarvis\ui\desktop_app.py:2391:            # is lazy, on first dispatch), and BrainToolSurface resolves the
+  jarvis\ui\desktop_app.py:2392:            # brain per lookup — so the boot critical path stays untouched.
+  jarvis\ui\desktop_app.py:2393:            # A live surface rather than brain._tools, because
+  jarvis\ui\desktop_app.py:2394:            # BrainManager.refresh_tools() swaps that dict out on every
+  jarvis\ui\desktop_app.py:2395:            # CLI/MCP connect.
+  jarvis\ui\desktop_app.py:2396:            try:
+  jarvis\ui\desktop_app.py:2397:                from jarvis.harness.manager import HarnessManager
+> jarvis\ui\desktop_app.py:2398:                from jarvis.workflows.runner import BrainToolSurface
+  jarvis\ui\desktop_app.py:2399:
+  jarvis\ui\desktop_app.py:2400:                workflow_runner.attach_harness_manager(HarnessManager(bus=server.bus))
+> jarvis\ui\desktop_app.py:2401:                tool_surface = BrainToolSurface(lambda: getattr(server.app.state, "brain", None))
+  jarvis\ui\desktop_app.py:2402:                workflow_runner.attach_tools(tool_surface, tool_surface)
+  jarvis\ui\desktop_app.py:2403:            except Exception as exc:  # noqa: BLE001 — degrade, don't kill workflows.
+  jarvis\ui\desktop_app.py:2404:                from loguru import logger as _wf_logger
+  jarvis\ui\desktop_app.py:2405:
+  jarvis\ui\desktop_app.py:2406:                _wf_logger.opt(exception=exc).warning(
+  jarvis\ui\desktop_app.py:3743:        try:
+  jarvis\ui\desktop_app.py:3744:            from jarvis.skills.bootstrap import ensure_user_skills_dir
+  jarvis\ui\desktop_app.py:3745:            from jarvis.skills.registry import SkillRegistry
+> jarvis\ui\desktop_app.py:3746:            from jarvis.skills.runner import SkillRunner
+  jarvis\ui\desktop_app.py:3747:            from jarvis.skills.skill_context import SkillContext, set_skill_context
+  jarvis\ui\desktop_app.py:3748:
+  jarvis\ui\desktop_app.py:3749:            # Bug fix 2026-05-09: do NOT create a second SkillRegistry.
+  jarvis\ui\desktop_app.py:3750:            # The WebServer (server.py:_setup_skill_registry) already
+  jarvis\ui\desktop_app.py:3751:            # created one + started its watchdog. A second instance here
+  jarvis\ui\desktop_app.py:3766:                )
+  jarvis\ui\desktop_app.py:3767:                skill_registry.reload_sync()
+  jarvis\ui\desktop_app.py:3768:
+> jarvis\ui\desktop_app.py:3769:            # Mini tool registry for the SkillRunner — loads every plugin
+  jarvis\ui\desktop_app.py:3770:            # tool that can be instantiated without args. Tools with
+  jarvis\ui\desktop_app.py:3771:            # complex dependencies (dispatch-to-harness, spawn-worker) are
+  jarvis\ui\desktop_app.py:3772:            # skipped; those are Jarvis-Agent specialties anyway, not meant for
+  jarvis\ui\desktop_app.py:3773:            # skill bodies. ``remember`` and friends all fit this schema.
+  jarvis\ui\desktop_app.py:3774:            from importlib.metadata import entry_points as _eps
+  jarvis\ui\desktop_app.py:3784:                except Exception:  # noqa: S112
+  jarvis\ui\desktop_app.py:3785:                    continue  # Tool needs args — not relevant for skills.
+  jarvis\ui\desktop_app.py:3786:
+> jarvis\ui\desktop_app.py:3787:            skill_runner = SkillRunner(
+  jarvis\ui\desktop_app.py:3788:                registry=skill_registry,
+  jarvis\ui\desktop_app.py:3789:                tool_registry=skill_tool_registry,
+  jarvis\ui\desktop_app.py:3790:                bus=bus,
+  jarvis\ui\desktop_app.py:3791:            )
+  jarvis\ui\desktop_app.py:3792:            set_skill_context(SkillContext(registry=skill_registry, runner=skill_runner))
+  jarvis\workflows\runner.py:120:# ----------------------------------------------------------------------
+  jarvis\workflows\runner.py:121:
+  jarvis\workflows\runner.py:122:
+> jarvis\workflows\runner.py:123:class BrainToolSurface:
+  jarvis\workflows\runner.py:124:    """Live view of the brain's tool registry AND its ToolExecutor.
+  jarvis\workflows\runner.py:125:
+  jarvis\workflows\runner.py:126:    Serves both ``attach_tools`` arguments — ``attach_tools(surface, surface)``
+  jarvis\workflows\runner.py:127:    — because both sides hang off the same brain reference: ``brain._tools``
+  jarvis\workflows\runner.py:128:    is the registry, ``brain._tool_executor_ref`` the executor.
+
+

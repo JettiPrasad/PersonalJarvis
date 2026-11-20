@@ -227,7 +227,7 @@ describe("agent-chat store surfaces", () => {
     const calls = stubFetch([]);
     const store = createAgentChatStore("jarvis");
     store.setState({
-      draft: { provider: "claude-api", model: "", effort: "high", permissionMode: "ask", buildMode: "ask", cwd: "C:\\work" },
+      draft: { provider: "claude-api", model: "", effort: "high", thinkingEnabled: false, permissionMode: "ask", buildMode: "ask", cwd: "C:\\work" },
     });
     await store.getState().send("hello");
     const create = calls.find((c) => c.url === "/api/agent-chat/sessions" && c.method === "POST");
@@ -274,6 +274,16 @@ describe("agent-chat store surfaces", () => {
     expect(createAgentChatStore("jarvis").getState().draft.cwd).toBe("C:\\front");
     expect(createAgentChatStore("agent").getState().draft.cwd).toBe("C:\\ide");
   });
+
+  it("persists thinking preference locally and sends it with each message", async () => {
+    const calls = stubFetch([]);
+    const store = createAgentChatStore("jarvis");
+    await store.getState().setDraft({ provider: "ollama", thinkingEnabled: true });
+    await store.getState().send("Analyze this");
+    const post = calls.find((call) => call.url.endsWith("/messages"));
+    expect(post?.body?.thinking_enabled).toBe(true);
+    expect(JSON.parse(window.localStorage.getItem(draftKey("jarvis")) ?? "{}").thinkingEnabled).toBe(true);
+  });
 });
 
 function timelineWith(text: string): Timeline {
@@ -317,6 +327,88 @@ describe("agent-chat store session switch", () => {
     store.getState().openSession("society:gmail");
     expect(store.getState().timeline.items[0]).toMatchObject({ text: "gmail-inbox" });
   });
+});
+
+it("replaces a stale Gemini draft with the VIKI local brain and seats new sessions there", async () => {
+  const key = draftKey("jarvis");
+  window.localStorage.setItem(
+    key,
+    JSON.stringify({ provider: "gemini", model: "gemini-3-flash-preview" }),
+  );
+  const calls: Call[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : null;
+      calls.push({ url, method, body });
+      const reply = (data: unknown) => new Response(JSON.stringify(data), { status: 200 });
+      if (url.startsWith("/api/agent-chat/catalog")) {
+        return reply({
+          providers: [
+            {
+              id: "ollama",
+              label: "Ollama (local)",
+              family: "ollama",
+              runner: "brain",
+              models_source: "live",
+              curated_models: [],
+              default_model: "",
+              keyless: true,
+              native_resume: false,
+              effort_levels: [],
+              default_effort: "",
+              permission_modes: [{ id: "ask", label: "ask", description: "" }],
+              default_permission_mode: "ask",
+              cli_installed: null,
+            },
+            {
+              id: "gemini",
+              label: "Google Gemini",
+              family: "gemini",
+              runner: "brain",
+              models_source: "live",
+              curated_models: [],
+              default_model: "gemini-3-flash-preview",
+              keyless: false,
+              native_resume: false,
+              effort_levels: ["medium"],
+              default_effort: "medium",
+              permission_modes: [{ id: "ask", label: "ask", description: "" }],
+              default_permission_mode: "ask",
+              cli_installed: null,
+            },
+          ],
+          default_cwd: "C:\\work",
+          shell: "pwsh",
+          provider_lock: { provider: "ollama", model: "qwen3:8b" },
+        });
+      }
+      if (url.startsWith("/api/jarvis-agent/status")) {
+        return reply({ mapping: [{ jarvis: "ollama", is_active_brain: true, key_set: true }] });
+      }
+      if (url.startsWith("/api/providers/")) return reply({ models: [] });
+      if (url === "/api/agent-chat/sessions" && method === "POST") {
+        return reply({ ...session("new", "jarvis"), ...(body ?? {}) });
+      }
+      if (url.endsWith("/messages")) return reply({ turn_id: "t1" });
+      return new Response(null, { status: 404 });
+    }),
+  );
+
+  const store = createAgentChatStore("jarvis");
+  await store.getState().loadCatalog();
+  expect(store.getState().draft).toMatchObject({ provider: "ollama", model: "qwen3:8b" });
+  expect(JSON.parse(window.localStorage.getItem(key) ?? "{}")).toMatchObject({
+    provider: "ollama",
+    model: "qwen3:8b",
+  });
+  await store.getState().setDraft({ provider: "gemini", model: "gemini-3-flash-preview" });
+  expect(store.getState().draft).toMatchObject({ provider: "ollama", model: "qwen3:8b" });
+  await store.getState().send("ordinary test turn");
+  const create = calls.find((call) => call.url === "/api/agent-chat/sessions");
+  expect(create?.body).toMatchObject({ provider: "ollama", model: "qwen3:8b", surface: "jarvis" });
 });
 
 

@@ -157,6 +157,9 @@ from jarvis.speech.wake_verifier import (
 )
 from jarvis.telemetry.latency import LatencyPhase, LatencyTracker
 from jarvis.trigger.hotkey import HotkeyTrigger
+from jarvis.voice.fsm import ALLOWED_TRANSITIONS as VIKI_VOICE_TRANSITIONS
+from jarvis.voice.fsm import VoiceState as VikiVoiceState
+from jarvis.voice.fsm import VoiceStateController
 from jarvis.voice.instant_ack import (
     PROGRESS_AFTER_S,
     InstantAckPlan,
@@ -2637,6 +2640,11 @@ class SpeechPipeline:
         # Flash-Brain reference (None when feature disabled).
         self._ack_brain: Any = ack_brain
         self._turn_state = TurnTakingState.IDLE
+        wake_cfg = getattr(config, "wake", None) if config is not None else None
+        self._viki_voice_fsm = VoiceStateController(
+            wake_phrase=str(getattr(wake_cfg, "phrase", "VIKI") or "VIKI")
+        )
+        self._viki_voice_token = None
         # Incomplete-prompt completion buffer + its per-gap timeout task.
         # See docs/superpowers/specs/2026-05-25-incomplete-prompt-completion-design.md.
         self._completion_buffer = PendingPromptBuffer()
@@ -3760,6 +3768,104 @@ class SpeechPipeline:
     # Bus / supervisor helpers — a no-op when nothing is configured
     # ------------------------------------------------------------------
 
+    async def _viki_voice_publish(self, state: VikiVoiceState) -> None:
+        await self._transition(state.value)
+
+    async def _viki_voice_begin_waking(self) -> None:
+        controller = getattr(self, "_viki_voice_fsm", None)
+        if controller is None:
+            return
+        if controller.state is VikiVoiceState.IDLE:
+            self._viki_voice_token = controller.begin()
+        if getattr(self, "_viki_voice_token", None) is not None:
+            await self._viki_voice_publish(controller.state)
+
+    async def _viki_voice_move(self, target: VikiVoiceState) -> bool:
+        controller = getattr(self, "_viki_voice_fsm", None)
+        token = getattr(self, "_viki_voice_token", None)
+        if controller is None or token is None or not controller.is_current(token):
+            return False
+        current = controller.state
+        if current is target:
+            return True
+        if target not in VIKI_VOICE_TRANSITIONS[current]:
+            log.warning("VIKI voice bridge rejected %s -> %s", current.value, target.value)
+            return False
+        if not controller.transition(token, target):
+            return False
+        await self._viki_voice_publish(target)
+        return True
+
+    async def _viki_voice_end(self, *, outcome: str = "complete") -> None:
+        controller = getattr(self, "_viki_voice_fsm", None)
+        token = getattr(self, "_viki_voice_token", None)
+        if controller is None or token is None or not controller.is_current(token):
+            return
+        if VikiVoiceState.IDLE not in VIKI_VOICE_TRANSITIONS[controller.state]:
+            if not await self._viki_voice_move(VikiVoiceState.ERROR):
+                return
+        if await controller.finish(token, outcome=outcome):
+            self._viki_voice_token = None
+            await self._viki_voice_publish(VikiVoiceState.IDLE)
+
+    async def _viki_voice_followup_listening(self) -> None:
+        controller = getattr(self, "_viki_voice_fsm", None)
+        if controller is None:
+            return
+        if controller.state is VikiVoiceState.SPEAKING:
+            await self._viki_voice_end()
+        elif controller.state not in {VikiVoiceState.IDLE, VikiVoiceState.WAKING, VikiVoiceState.LISTENING}:
+            await self._viki_voice_end(outcome="recovered")
+        if controller.state is VikiVoiceState.IDLE:
+            await self._viki_voice_begin_waking()
+        if controller.state is VikiVoiceState.WAKING:
+            await self._viki_voice_move(VikiVoiceState.LISTENING)
+
+    async def _viki_voice_sync_turn_state(self, state: TurnTakingState) -> None:
+        controller = getattr(self, "_viki_voice_fsm", None)
+        if controller is None:
+            return
+        if state is TurnTakingState.LISTENING:
+            await self._viki_voice_followup_listening()
+            if self._voice_confirm_pending() and controller.state is VikiVoiceState.LISTENING:
+                for phase in (
+                    VikiVoiceState.TRANSCRIBING,
+                    VikiVoiceState.ROUTING,
+                    VikiVoiceState.THINKING,
+                    VikiVoiceState.CONFIRMATION_REQUIRED,
+                ):
+                    await self._viki_voice_move(phase)
+        elif state is TurnTakingState.WAITING_FOR_FINAL_TRANSCRIPT:
+            if controller.state is VikiVoiceState.IDLE:
+                await self._viki_voice_begin_waking()
+                await self._viki_voice_move(VikiVoiceState.LISTENING)
+            if controller.state is VikiVoiceState.LISTENING:
+                await self._viki_voice_move(VikiVoiceState.TRANSCRIBING)
+        elif state is TurnTakingState.PROCESSING:
+            if controller.state is VikiVoiceState.IDLE:
+                await self._viki_voice_begin_waking()
+                await self._viki_voice_move(VikiVoiceState.LISTENING)
+            if controller.state is VikiVoiceState.CONFIRMATION_REQUIRED:
+                await self._viki_voice_move(VikiVoiceState.ACTING)
+            else:
+                if controller.state is VikiVoiceState.WAKING:
+                    await self._viki_voice_move(VikiVoiceState.LISTENING)
+                if controller.state is VikiVoiceState.LISTENING:
+                    await self._viki_voice_move(VikiVoiceState.TRANSCRIBING)
+                if controller.state is VikiVoiceState.TRANSCRIBING:
+                    await self._viki_voice_move(VikiVoiceState.ROUTING)
+                if controller.state is VikiVoiceState.ROUTING:
+                    await self._viki_voice_move(VikiVoiceState.THINKING)
+        elif state is TurnTakingState.JARVIS_SPEAKING:
+            if controller.state in {
+                VikiVoiceState.TRANSCRIBING, VikiVoiceState.ROUTING,
+                VikiVoiceState.THINKING, VikiVoiceState.ACTING,
+                VikiVoiceState.CONFIRMATION_REQUIRED,
+            }:
+                await self._viki_voice_move(VikiVoiceState.SPEAKING)
+        elif state is TurnTakingState.IDLE:
+            await self._viki_voice_end()
+
     async def _transition(self, new_state: str) -> None:
         # This only DISPLAYS state, so nothing in it may end a call. A pipeline
         # assembled without a supervisor (headless, and every unit test that
@@ -3809,12 +3915,17 @@ class SpeechPipeline:
         ):
             self._last_answer_floor_monotonic = time.monotonic()
         self._turn_state = new_state
+        await self._viki_voice_sync_turn_state(new_state)
         if new_state is TurnTakingState.IDLE:
             retry = getattr(self, "_agent_reply_retry_task", None)
             if retry is not None and retry is not asyncio.current_task():
                 retry.cancel()
                 await asyncio.gather(retry, return_exceptions=True)
-        await self._transition(self._supervisor_state_for_turn(new_state))
+        voice_fsm = getattr(self, "_viki_voice_fsm", None)
+        if voice_fsm is None:
+            await self._transition(self._supervisor_state_for_turn(new_state))
+        else:
+            await self._viki_voice_publish(voice_fsm.state)
         # Turn-boundary: the floor has cleared → flush any announcements that
         # were deferred while the user was speaking (AD-OE6 zero-silent-drop).
         # Replayed through ``_on_announcement`` so they re-run every guard
@@ -4488,6 +4599,7 @@ class SpeechPipeline:
 
     async def _emit_wake(self, keyword: str, confidence: float = 0.0) -> None:
         self._last_wake_keyword = keyword
+        await self._viki_voice_begin_waking()
         if self._bus is not None:
             try:
                 await self._bus.publish(
@@ -5578,6 +5690,8 @@ class SpeechPipeline:
         if getattr(self, "_turn_state", TurnTakingState.IDLE) is not TurnTakingState.PROCESSING:
             return
         self._turn_tool_activity = str(getattr(event, "tool_name", "") or "")
+        if getattr(self, "_viki_voice_fsm", None) is not None:
+            await self._viki_voice_move(VikiVoiceState.ACTING)
 
     async def _instant_progress_body(self, language: str, seq: int) -> None:
         """One honest progress line when the work outlasts the ack by 8 s.
@@ -14521,6 +14635,14 @@ class SpeechPipeline:
             return await self._handle_utterance_turn(
                 pcm, skip_completion=skip_completion
             )
+        except asyncio.CancelledError:
+            await self._viki_voice_move(VikiVoiceState.ERROR)
+            await self._viki_voice_end(outcome="cancelled")
+            raise
+        except Exception:
+            await self._viki_voice_move(VikiVoiceState.ERROR)
+            await self._viki_voice_end(outcome="error")
+            raise
         finally:
             if getattr(self, "_continuation_dispatched_this_turn", False):
                 win = getattr(self, "_continuation_window", None)
@@ -14761,8 +14883,9 @@ class SpeechPipeline:
             self._latency_tracker.mark(LatencyPhase.STT_FINALIZE)
         text = transcript.text.strip()
         if not text:
-            await self._set_turn_state(TurnTakingState.LISTENING)
-            return True
+            await self._set_turn_state(TurnTakingState.JARVIS_SPEAKING)
+            await self._speak("I did not catch that.", kind="clarify")
+            return await self._finish_after_response()
 
         # Empty-Turn-Guard: reine Wake-Words ohne Command gehen nicht ans
         # Brain. Sonst halluziniert das LLM ein zweites "Ja?" / "Sir?" ueber
@@ -17458,6 +17581,9 @@ class SpeechPipeline:
                 len(text),
             )
             return False
+        voice_fsm = getattr(self, "_viki_voice_fsm", None)
+        if voice_fsm is not None and VikiVoiceState.SPEAKING in VIKI_VOICE_TRANSITIONS[voice_fsm.state]:
+            await self._viki_voice_move(VikiVoiceState.SPEAKING)
         # Double-answer guard (live complaint 2026-06-30): once a timeout /
         # "couldn't finish" notice closed THIS utterance, an ordinary brain
         # ANSWER (kind="reply", the default) must NOT also be voiced — a stalled
@@ -17560,6 +17686,8 @@ class SpeechPipeline:
             and self._playback_confirmed(play_task.result())
         ):
             self._emit_spoken(text, language, kind)
+        elif not barged and getattr(self, "_viki_voice_fsm", None) is not None:
+            await self._viki_voice_move(VikiVoiceState.ERROR)
         # Echo-guard activity stamp (BUG-084) — unconditional: after a FALSE
         # barge (our own echo confirmed as "user speech") there is no post-TTS
         # suppression at all, so the text guard is the only thing standing

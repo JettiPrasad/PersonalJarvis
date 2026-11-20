@@ -1,0 +1,709 @@
+diff --git a/viki/__init__.py b/viki/__init__.py
+new file mode 100644
+--- /dev/null
++++ b/viki/__init__.py
+@@ -0,0 +1,4 @@
++"""VIKI security-kernel package built on top of PersonalJarvis."""
++
++__all__ = ["kernel"]
++
+diff --git a/viki/kernel/__init__.py b/viki/kernel/__init__.py
+new file mode 100644
+--- /dev/null
++++ b/viki/kernel/__init__.py
+@@ -0,0 +1,40 @@
++"""Authoritative VIKI policy-kernel primitives.
++
++Phase 1 is intentionally standalone: no changes to PersonalJarvis execution
++paths are made yet. The kernel is tested before it is inserted between the
++planner and existing executors.
++"""
++
++from .immutable import deep_freeze
++from .models import (
++    CapabilityName,
++    DataClass,
++    Identity,
++    Invocation,
++    InvocationToken,
++    PolicyDecision,
++    TaskContext,
++    UserMode,
++    Workspace,
++)
++from .policy import PolicyEngine, PolicySnapshot
++from .registry import CapabilityDescriptor, CapabilityRegistry, build_default_registry
++
++__all__ = [
++    "CapabilityDescriptor",
++    "CapabilityName",
++    "CapabilityRegistry",
++    "DataClass",
++    "Identity",
++    "Invocation",
++    "InvocationToken",
++    "PolicyDecision",
++    "PolicyEngine",
++    "PolicySnapshot",
++    "TaskContext",
++    "UserMode",
++    "Workspace",
++    "build_default_registry",
++    "deep_freeze",
++]
++
+diff --git a/viki/kernel/immutable.py b/viki/kernel/immutable.py
+new file mode 100644
+--- /dev/null
++++ b/viki/kernel/immutable.py
+@@ -0,0 +1,23 @@
++"""Deep immutability helpers for security/audit boundaries."""
++
++from __future__ import annotations
++
++from collections.abc import Mapping
++from types import MappingProxyType
++from typing import Any
++
++
++def deep_freeze(value: Any) -> Any:
++    """Recursively convert common mutable containers into immutable values."""
++
++    if isinstance(value, Mapping):
++        frozen = {deep_freeze(k): deep_freeze(v) for k, v in value.items()}
++        return MappingProxyType(frozen)
++    if isinstance(value, list):
++        return tuple(deep_freeze(item) for item in value)
++    if isinstance(value, tuple):
++        return tuple(deep_freeze(item) for item in value)
++    if isinstance(value, set):
++        return frozenset(deep_freeze(item) for item in value)
++    return value
++
+diff --git a/viki/kernel/models.py b/viki/kernel/models.py
+new file mode 100644
+--- /dev/null
++++ b/viki/kernel/models.py
+@@ -0,0 +1,212 @@
++"""Typed objects crossing the VIKI policy boundary."""
++
++from __future__ import annotations
++
++import base64
++import hashlib
++import hmac
++import json
++import time
++from dataclasses import dataclass
++from enum import StrEnum
++from typing import Any
++
++from pydantic import BaseModel, ConfigDict, Field
++
++
++class DataClass(StrEnum):
++    PUBLIC = "public"
++    INTERNAL = "internal"
++    PRIVATE = "private"
++    SECRET = "secret"
++    CREDENTIAL = "credential"
++
++
++class UserMode(StrEnum):
++    OBSERVE = "observe"
++    EDIT_WORKSPACE = "edit_workspace"
++    COMMUNICATE = "communicate"
++
++
++class CapabilityName(StrEnum):
++    SYSTEM_GET_STATUS = "system.get_status"
++    FILESYSTEM_LIST_WORKSPACE = "filesystem.list_workspace"
++    FILESYSTEM_READ_FILE = "filesystem.read_file"
++    FILESYSTEM_WRITE_FILE = "filesystem.write_file"
++    DEVELOPER_RUN_TESTS = "developer.run_tests"
++
++
++class PolicyDecision(StrEnum):
++    ALLOW = "allow"
++    CONFIRM = "confirm"
++    DENY = "deny"
++
++
++class GetStatusArgs(BaseModel):
++    model_config = ConfigDict(extra="forbid", frozen=True)
++
++
++class ListWorkspaceArgs(BaseModel):
++    model_config = ConfigDict(extra="forbid", frozen=True)
++
++    path: str = ""
++
++
++class ReadFileArgs(BaseModel):
++    model_config = ConfigDict(extra="forbid", frozen=True)
++
++    path: str
++    max_bytes: int = Field(default=65_536, ge=1, le=10_485_760)
++
++
++class WriteFileArgs(BaseModel):
++    model_config = ConfigDict(extra="forbid", frozen=True)
++
++    path: str
++    content: str
++    overwrite: bool = True
++
++
++class RunTestsArgs(BaseModel):
++    model_config = ConfigDict(extra="forbid", frozen=True)
++
++    suite: str = Field(default="unit", pattern=r"^(unit|integration|contract|missions)$")
++    path: str | None = None
++    timeout_s: int = Field(default=300, ge=1, le=1800)
++
++
++@dataclass(frozen=True, slots=True)
++class Identity:
++    identity_id: str
++    kind: str = "agent"
++
++
++@dataclass(frozen=True, slots=True)
++class Workspace:
++    workspace_id: str
++    root: str
++
++
++@dataclass(frozen=True, slots=True)
++class TaskContext:
++    identity: Identity
++    workspace: Workspace | None
++    input_data_class: DataClass
++    mode: UserMode
++
++
++def canonical_json(value: Any) -> str:
++    """Serialize JSON deterministically for authorization binding."""
++
++    return json.dumps(
++        value,
++        ensure_ascii=False,
++        sort_keys=True,
++        separators=(",", ":"),
++    )
++
++
++def digest_invocation(
++    *,
++    capability: str,
++    identity_id: str,
++    workspace_id: str | None,
++    args: BaseModel,
++) -> str:
++    payload = {
++        "args": args.model_dump(mode="json"),
++        "capability": capability,
++        "identity_id": identity_id,
++        "workspace_id": workspace_id,
++    }
++    return hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
++
++
++@dataclass(frozen=True, slots=True)
++class Invocation:
++    capability: CapabilityName
++    identity_id: str
++    workspace_id: str | None
++    args: BaseModel
++    input_data_class: DataClass
++
++    @property
++    def args_digest(self) -> str:
++        return digest_invocation(
++            capability=self.capability.value,
++            identity_id=self.identity_id,
++            workspace_id=self.workspace_id,
++            args=self.args,
++        )
++
++
++@dataclass(frozen=True, slots=True)
++class InvocationToken:
++    payload_b64: str
++    signature_b64: str
++
++    @classmethod
++    def issue(
++        cls,
++        *,
++        secret: bytes,
++        invocation: Invocation,
++        policy_revision: str,
++        expires_at: float,
++        confirmation_id: str | None,
++    ) -> "InvocationToken":
++        payload = {
++            "args_digest": invocation.args_digest,
++            "capability": invocation.capability.value,
++            "confirmation_id": confirmation_id,
++            "expires_at": expires_at,
++            "identity_id": invocation.identity_id,
++            "input_data_class": invocation.input_data_class.value,
++            "policy_revision": policy_revision,
++            "workspace_id": invocation.workspace_id,
++        }
++        raw = canonical_json(payload).encode("utf-8")
++        encoded = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
++        signature = hmac.new(secret, encoded.encode("ascii"), hashlib.sha256).digest()
++        signature_b64 = base64.urlsafe_b64encode(signature).decode("ascii").rstrip("=")
++        return cls(payload_b64=encoded, signature_b64=signature_b64)
++
++    def verify(
++        self,
++        *,
++        secret: bytes,
++        invocation: Invocation,
++        policy_revision: str,
++        confirmation_id: str | None,
++        now: float | None = None,
++    ) -> None:
++        expected = hmac.new(
++            secret,
++            self.payload_b64.encode("ascii"),
++            hashlib.sha256,
++        ).digest()
++        actual = base64.urlsafe_b64decode(self.signature_b64 + "===")
++        if not hmac.compare_digest(expected, actual):
++            raise PermissionError("invalid invocation token signature")
++
++        raw = base64.urlsafe_b64decode(self.payload_b64 + "===")
++        payload = json.loads(raw.decode("utf-8"))
++        current_time = time.time() if now is None else now
++
++        if current_time >= float(payload["expires_at"]):
++            raise PermissionError("invocation token expired")
++        if payload["policy_revision"] != policy_revision:
++            raise PermissionError("invocation token policy revision is stale")
++        if payload["confirmation_id"] != confirmation_id:
++            raise PermissionError("confirmation binding mismatch")
++        if payload["capability"] != invocation.capability.value:
++            raise PermissionError("capability binding mismatch")
++        if payload["identity_id"] != invocation.identity_id:
++            raise PermissionError("identity binding mismatch")
++        if payload["workspace_id"] != invocation.workspace_id:
++            raise PermissionError("workspace binding mismatch")
++        if payload["input_data_class"] != invocation.input_data_class.value:
++            raise PermissionError("data-class binding mismatch")
++        if payload["args_digest"] != invocation.args_digest:
++            raise PermissionError("canonical argument binding mismatch")
++
+diff --git a/viki/kernel/registry.py b/viki/kernel/registry.py
+new file mode 100644
+--- /dev/null
++++ b/viki/kernel/registry.py
+@@ -0,0 +1,135 @@
++"""Deterministic capability registration and task-scoped projection."""
++
++from __future__ import annotations
++
++from dataclasses import dataclass
++from typing import Callable, Generic, TypeVar
++
++from pydantic import BaseModel
++
++from .models import (
++    CapabilityName,
++    DataClass,
++    GetStatusArgs,
++    Identity,
++    ListWorkspaceArgs,
++    ReadFileArgs,
++    RunTestsArgs,
++    TaskContext,
++    UserMode,
++    WriteFileArgs,
++)
++
++
++ArgsT = TypeVar("ArgsT", bound=BaseModel)
++
++
++@dataclass(frozen=True, slots=True)
++class CapabilityDescriptor(Generic[ArgsT]):
++    name: CapabilityName
++    args_model: type[ArgsT]
++    description: str
++    available_when: Callable[[TaskContext], bool]
++    default_decision: str
++    verifier: object
++
++
++class CapabilityRegistry:
++    def __init__(self) -> None:
++        self._items: dict[CapabilityName, CapabilityDescriptor[BaseModel]] = {}
++
++    def register(self, descriptor: CapabilityDescriptor[BaseModel]) -> None:
++        if descriptor.name in self._items:
++            raise ValueError(f"duplicate capability: {descriptor.name.value}")
++        self._items[descriptor.name] = descriptor
++
++    def get(self, name: CapabilityName) -> CapabilityDescriptor[BaseModel]:
++        try:
++            return self._items[name]
++        except KeyError as exc:
++            raise KeyError(f"unknown capability: {name.value}") from exc
++
++    def project(self, ctx: TaskContext) -> tuple[CapabilityDescriptor[BaseModel], ...]:
++        """Return the deterministic capability set for this task context."""
++
++        return tuple(
++            descriptor
++            for name, descriptor in sorted(self._items.items(), key=lambda item: item[0].value)
++            if descriptor.available_when(ctx)
++        )
++
++    def names(self) -> tuple[CapabilityName, ...]:
++        return tuple(sorted(self._items, key=lambda item: item.value))
++
++
++class _Verifier:
++    """Identity object bound to a capability descriptor; never string-looked-up."""
++
++
++def _workspace_required(ctx: TaskContext) -> bool:
++    return ctx.workspace is not None
++
++
++def _workspace_edit(ctx: TaskContext) -> bool:
++    return ctx.workspace is not None and ctx.mode is UserMode.EDIT_WORKSPACE
++
++
++def _status_available(_: TaskContext) -> bool:
++    return True
++
++
++def build_default_registry() -> CapabilityRegistry:
++    registry = CapabilityRegistry()
++
++    registry.register(
++        CapabilityDescriptor(
++            name=CapabilityName.SYSTEM_GET_STATUS,
++            args_model=GetStatusArgs,
++            description="Read bounded PersonalJarvis/VIKI runtime status.",
++            available_when=_status_available,
++            default_decision="allow",
++            verifier=_Verifier(),
++        )
++    )
++    registry.register(
++        CapabilityDescriptor(
++            name=CapabilityName.FILESYSTEM_LIST_WORKSPACE,
++            args_model=ListWorkspaceArgs,
++            description="List entries below the current authorized workspace.",
++            available_when=_workspace_required,
++            default_decision="allow",
++            verifier=_Verifier(),
++        )
++    )
++    registry.register(
++        CapabilityDescriptor(
++            name=CapabilityName.FILESYSTEM_READ_FILE,
++            args_model=ReadFileArgs,
++            description="Read a bounded file from the current authorized workspace.",
++            available_when=_workspace_required,
++            default_decision="allow",
++            verifier=_Verifier(),
++        )
++    )
++    registry.register(
++        CapabilityDescriptor(
++            name=CapabilityName.FILESYSTEM_WRITE_FILE,
++            args_model=WriteFileArgs,
++            description="Write one explicitly addressed file in the current workspace.",
++            available_when=_workspace_edit,
++            default_decision="confirm",
++            verifier=_Verifier(),
++        )
++    )
++    registry.register(
++        CapabilityDescriptor(
++            name=CapabilityName.DEVELOPER_RUN_TESTS,
++            args_model=RunTestsArgs,
++            description="Run a bounded predefined test suite without an arbitrary shell command.",
++            available_when=_workspace_edit,
++            default_decision="confirm",
++            verifier=_Verifier(),
++        )
++    )
++    return registry
++
+diff --git a/viki/kernel/policy.py b/viki/kernel/policy.py
+new file mode 100644
+--- /dev/null
++++ b/viki/kernel/policy.py
+@@ -0,0 +1,92 @@
++"""Authoritative entitlement + authorization policy for Phase 1."""
++
++from __future__ import annotations
++
++import hashlib
++import secrets
++import time
++from dataclasses import dataclass
++
++from .models import (
++    CapabilityName,
++    Invocation,
++    InvocationToken,
++    PolicyDecision,
++    TaskContext,
++)
++from .registry import CapabilityRegistry
++
++
++@dataclass(frozen=True, slots=True)
++class PolicySnapshot:
++    revision: str
++    secret: bytes
++
++    @classmethod
++    def create(cls, revision: str = "viki-kernel-1") -> "PolicySnapshot":
++        return cls(revision=revision, secret=secrets.token_bytes(32))
++
++
++class PolicyEngine:
++    """Two-stage policy: projection (entitlement) then exact invocation auth."""
++
++    def __init__(self, registry: CapabilityRegistry, snapshot: PolicySnapshot | None = None) -> None:
++        self.registry = registry
++        self.snapshot = snapshot or PolicySnapshot.create()
++
++    def project(self, ctx: TaskContext):
++        return self.registry.project(ctx)
++
++    def authorize(
++        self,
++        *,
++        ctx: TaskContext,
++        invocation: Invocation,
++        confirmation_id: str | None = None,
++        ttl_s: float = 30.0,
++    ) -> tuple[PolicyDecision, InvocationToken | None]:
++        projected = {descriptor.name for descriptor in self.project(ctx)}
++        if invocation.capability not in projected:
++            return PolicyDecision.DENY, None
++
++        descriptor = self.registry.get(invocation.capability)
++        if invocation.identity_id != ctx.identity.identity_id:
++            return PolicyDecision.DENY, None
++        expected_workspace = ctx.workspace.workspace_id if ctx.workspace else None
++        if invocation.workspace_id != expected_workspace:
++            return PolicyDecision.DENY, None
++        if invocation.input_data_class is not ctx.input_data_class:
++            return PolicyDecision.DENY, None
++
++        decision = PolicyDecision(descriptor.default_decision)
++        if decision is PolicyDecision.DENY:
++            return decision, None
++        if decision is PolicyDecision.CONFIRM and not confirmation_id:
++            return decision, None
++
++        expires_at = time.time() + ttl_s
++        token = InvocationToken.issue(
++            secret=self.snapshot.secret,
++            invocation=invocation,
++            policy_revision=self.snapshot.revision,
++            expires_at=expires_at,
++            confirmation_id=confirmation_id,
++        )
++        return decision, token
++
++    def verify_token(
++        self,
++        *,
++        invocation: Invocation,
++        token: InvocationToken,
++        confirmation_id: str | None = None,
++        now: float | None = None,
++    ) -> None:
++        token.verify(
++            secret=self.snapshot.secret,
++            invocation=invocation,
++            policy_revision=self.snapshot.revision,
++            confirmation_id=confirmation_id,
++            now=now,
++        )
++
+diff --git a/tests/viki/test_policy_kernel.py b/tests/viki/test_policy_kernel.py
+new file mode 100644
+--- /dev/null
++++ b/tests/viki/test_policy_kernel.py
+@@ -0,0 +1,168 @@
++from __future__ import annotations
++
++import pytest
++
++from viki.kernel.immutable import deep_freeze
++from viki.kernel.models import (
++    CapabilityName,
++    DataClass,
++    Identity,
++    Invocation,
++    ReadFileArgs,
++    TaskContext,
++    UserMode,
++    Workspace,
++    WriteFileArgs,
++)
++from viki.kernel.policy import PolicyEngine, PolicySnapshot
++from viki.kernel.registry import build_default_registry
++
++
++def context(mode: UserMode = UserMode.OBSERVE) -> TaskContext:
++    return TaskContext(
++        identity=Identity("viki-agent"),
++        workspace=Workspace("ws-1", r"C:\workspace"),
++        input_data_class=DataClass.PRIVATE,
++        mode=mode,
++    )
++
++
++def test_projection_is_task_scoped() -> None:
++    engine = PolicyEngine(build_default_registry())
++
++    observe = {item.name for item in engine.project(context())}
++    edit = {item.name for item in engine.project(context(UserMode.EDIT_WORKSPACE))}
++
++    assert CapabilityName.SYSTEM_GET_STATUS in observe
++    assert CapabilityName.FILESYSTEM_READ_FILE in observe
++    assert CapabilityName.FILESYSTEM_WRITE_FILE not in observe
++    assert CapabilityName.DEVELOPER_RUN_TESTS not in observe
++    assert CapabilityName.FILESYSTEM_WRITE_FILE in edit
++    assert CapabilityName.DEVELOPER_RUN_TESTS in edit
++
++
++def test_write_requires_confirmation() -> None:
++    engine = PolicyEngine(build_default_registry())
++    inv = Invocation(
++        capability=CapabilityName.FILESYSTEM_WRITE_FILE,
++        identity_id="viki-agent",
++        workspace_id="ws-1",
++        args=WriteFileArgs(path="a.txt", content="hello"),
++        input_data_class=DataClass.PRIVATE,
++    )
++
++    decision, token = engine.authorize(ctx=context(UserMode.EDIT_WORKSPACE), invocation=inv)
++    assert decision.value == "confirm"
++    assert token is None
++
++    decision, token = engine.authorize(
++        ctx=context(UserMode.EDIT_WORKSPACE),
++        invocation=inv,
++        confirmation_id="confirm-1",
++    )
++    assert decision.value == "confirm"
++    assert token is not None
++
++
++def test_argument_mutation_cannot_reuse_token() -> None:
++    engine = PolicyEngine(build_default_registry())
++    original = ReadFileArgs(path="a.txt")
++    inv = Invocation(
++        capability=CapabilityName.FILESYSTEM_READ_FILE,
++        identity_id="viki-agent",
++        workspace_id="ws-1",
++        args=original,
++        input_data_class=DataClass.PRIVATE,
++    )
++    decision, token = engine.authorize(ctx=context(), invocation=inv)
++    assert decision.value == "allow"
++    assert token is not None
++
++    mutated = Invocation(
++        capability=inv.capability,
++        identity_id=inv.identity_id,
++        workspace_id=inv.workspace_id,
++        args=ReadFileArgs(path="b.txt"),
++        input_data_class=inv.input_data_class,
++    )
++    with pytest.raises(PermissionError, match="canonical argument"):
++        engine.verify_token(invocation=mutated, token=token)
++
++
++def test_identity_binding_cannot_be_swapped() -> None:
++    engine = PolicyEngine(build_default_registry())
++    inv = Invocation(
++        capability=CapabilityName.FILESYSTEM_READ_FILE,
++        identity_id="viki-agent",
++        workspace_id="ws-1",
++        args=ReadFileArgs(path="a.txt"),
++        input_data_class=DataClass.PRIVATE,
++    )
++    _, token = engine.authorize(ctx=context(), invocation=inv)
++    assert token is not None
++
++    swapped = Invocation(
++        capability=inv.capability,
++        identity_id="other-agent",
++        workspace_id=inv.workspace_id,
++        args=inv.args,
++        input_data_class=inv.input_data_class,
++    )
++    with pytest.raises(PermissionError, match="identity"):
++        engine.verify_token(invocation=swapped, token=token)
++
++
++def test_policy_revision_invalidates_old_token() -> None:
++    registry = build_default_registry()
++    engine = PolicyEngine(registry, PolicySnapshot.create("rev-1"))
++    inv = Invocation(
++        capability=CapabilityName.FILESYSTEM_READ_FILE,
++        identity_id="viki-agent",
++        workspace_id="ws-1",
++        args=ReadFileArgs(path="a.txt"),
++        input_data_class=DataClass.PRIVATE,
++    )
++    _, token = engine.authorize(ctx=context(), invocation=inv)
++    assert token is not None
++
++    engine.snapshot = PolicySnapshot(secret=engine.snapshot.secret, revision="rev-2")
++    with pytest.raises(PermissionError, match="policy revision"):
++        engine.verify_token(invocation=inv, token=token)
++
++
++def test_token_expiry_is_enforced() -> None:
++    engine = PolicyEngine(build_default_registry())
++    inv = Invocation(
++        capability=CapabilityName.SYSTEM_GET_STATUS,
++        identity_id="viki-agent",
++        workspace_id="ws-1",
++        args={},  # type: ignore[arg-type]
++        input_data_class=DataClass.PUBLIC,
++    )
++    # Build a valid status invocation through the registered argument model.
++    descriptor = engine.registry.get(CapabilityName.SYSTEM_GET_STATUS)
++    valid = Invocation(
++        capability=inv.capability,
++        identity_id=inv.identity_id,
++        workspace_id=inv.workspace_id,
++        args=descriptor.args_model(),
++        input_data_class=inv.input_data_class,
++    )
++    _, token = engine.authorize(ctx=TaskContext(
++        identity=Identity("viki-agent"),
++        workspace=Workspace("ws-1", r"C:\workspace"),
++        input_data_class=DataClass.PUBLIC,
++        mode=UserMode.OBSERVE,
++    ), invocation=valid, ttl_s=0.001)
++    assert token is not None
++
++    with pytest.raises(PermissionError, match="expired"):
++        engine.verify_token(invocation=valid, token=token, now=9999999999.0)
++
++
++def test_deep_freeze_protects_nested_payloads() -> None:
++    value = deep_freeze({"args": {"path": "a.txt", "tags": ["one", "two"]}})
++    with pytest.raises(TypeError):
++        value["args"]["path"] = "b.txt"  # type: ignore[index]
++    assert tuple(value["args"]["tags"]) == ("one", "two")
++

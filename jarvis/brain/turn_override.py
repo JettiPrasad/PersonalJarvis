@@ -116,6 +116,7 @@ class TurnOverride:
     provider: str
     model: str | None = None
     reasoning_effort: ReasoningEffort | None = None
+    thinking_enabled: bool | None = None
     tools_extra: Mapping[str, Tool] = field(default_factory=dict)
     tool_filter: Callable[[dict[str, Tool]], dict[str, Tool]] | None = None
     tool_context: Mapping[str, Any] = field(default_factory=dict)

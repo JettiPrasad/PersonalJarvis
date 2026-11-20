@@ -11,6 +11,11 @@ Lines starting with `TOOL:` are extracted as tool calls
 """
 from __future__ import annotations
 
+from jarvis.viki.integration.legacy_guard import (
+    VIKI_LEGACY_EXECUTION_BLOCKED,
+    viki_enabled,
+)
+
 import json
 import logging
 import re
@@ -393,7 +398,14 @@ class SkillRunner:
             )
             step_start = time.monotonic()
             try:
-                result = await tool_obj.execute(tool_args, ctx)
+                if viki_enabled():
+                    result = ToolResult(
+                        success=False,
+                        output=None,
+                        error=VIKI_LEGACY_EXECUTION_BLOCKED,
+                    )
+                else:
+                    result = await tool_obj.execute(tool_args, ctx)
                 if not isinstance(result, ToolResult):
                     result = ToolResult(success=bool(result), output=result)
                 step = {

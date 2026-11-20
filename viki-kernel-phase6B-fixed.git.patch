@@ -1,0 +1,170 @@
+diff --git a/viki/integration/brain_tool_gate.py b/viki/integration/brain_tool_gate.py
+--- a/viki/integration/brain_tool_gate.py
++++ b/viki/integration/brain_tool_gate.py
+@@ -39,7 +39,36 @@ class VikiBrainToolGate:
+     def allowed_names(self, context: TaskContext) -> frozenset[str]:
+         return frozenset(item.name.value for item in self.registry.project(context))
+ 
++    def authorize_call(
++        self,
++        context: TaskContext,
++        name: str,
++        arguments: Mapping[str, Any],
++    ) -> tuple[bool, str]:
++        """Apply the deterministic VIKI pre-execution gate.
++
++        This is intentionally narrower than final authorization. It checks the
++        task-scoped entitlement projection and validates the capability's typed
++        argument model before a PersonalJarvis executor is allowed to see the
++        call. Confirmation, object binding, and final execution verification
++        remain responsibilities of the VIKI execution gateway/kernel.
++        """
++        if name not in self.allowed_names(context):
++            return False, "capability not entitled for task"
++        if not isinstance(arguments, Mapping):
++            return False, "invalid capability arguments"
++        try:
++            descriptor = next(
++                item
++                for item in self.registry.project(context)
++                if item.name.value == name
++            )
++            descriptor.args_model.model_validate(arguments)
++        except Exception:
++            return False, "invalid capability arguments"
++        return True, ""
++
+     def filter_tools(
+         self,
+         context: TaskContext,
+         tools: tuple[dict[str, Any], ...],
+diff --git a/tests/viki/test_brain_tool_gate.py b/tests/viki/test_brain_tool_gate.py
+--- a/tests/viki/test_brain_tool_gate.py
++++ b/tests/viki/test_brain_tool_gate.py
+@@ -44,8 +44,32 @@ def test_edit_projection_keeps_only_entitled_viki_tools() -> None:
+     ]
+ 
+ 
++def test_authorize_call_requires_projected_capability() -> None:
++    gate = VikiBrainToolGate(build_default_registry())
++    task = context(UserMode.EDIT_WORKSPACE)
++
++    allowed, reason = gate.authorize_call(
++        task, "filesystem.read_file", {"path": "a.txt"}
++    )
++    assert allowed is True
++    assert reason == ""
++
++    allowed, reason = gate.authorize_call(task, "run-shell", {})
++    assert allowed is False
++    assert reason == "capability not entitled for task"
++
++
++def test_authorize_call_validates_typed_arguments() -> None:
++    gate = VikiBrainToolGate(build_default_registry())
++    task = context(UserMode.OBSERVE)
++
++    allowed, reason = gate.authorize_call(task, "filesystem.read_file", {})
++    assert allowed is False
++    assert reason == "invalid capability arguments"
++
++
+ def test_malformed_and_duplicate_tools_fail_closed() -> None:
+     gate = VikiBrainToolGate(build_default_registry())
+     prepared = gate.prepare(
+         request(
+             {"description": "no name"},
+diff --git a/jarvis/brain/tool_use_loop.py b/jarvis/brain/tool_use_loop.py
+--- a/jarvis/brain/tool_use_loop.py
++++ b/jarvis/brain/tool_use_loop.py
+@@ -640,4 +640,16 @@ class ToolUseLoop:
+         self._executor = executor
+         # Caller-supplied keys for every tool's ``ExecutionContext.config``
+         # (see BrainDispatcher.tool_context). Per-turn keys set below win.
+         self._tool_context = dict(tool_context or {})
++        # Optional VIKI Phase-6B seam. Normal PersonalJarvis turns are
++        # unchanged. When both private keys are supplied, the VIKI gate becomes
++        # authoritative for the model-visible tool surface and for the
++        # pre-execution capability check below. A partial configuration fails
++        # closed rather than silently running an incomplete VIKI boundary.
++        self._viki_brain_gate = self._tool_context.get("_viki_brain_tool_gate")
++        self._viki_task_context = self._tool_context.get("_viki_task_context")
++        if (self._viki_brain_gate is None) != (self._viki_task_context is None):
++            raise ValueError(
++                "VIKI tool gate requires both _viki_brain_tool_gate and "
++                "_viki_task_context"
++            )
+@@ -682,3 +694,37 @@ class ToolUseLoop:
+         self._control = loop_control
+         self._last_phase: tuple[str, str] | None = None
+ 
++    def _viki_filter_tool_schemas(
++        self, tools_payload: list[dict[str, Any]]
++    ) -> list[dict[str, Any]]:
++        """Project the provider-visible tool surface through VIKI when enabled."""
++        if self._viki_brain_gate is None:
++            return tools_payload
++        try:
++            return list(
++                self._viki_brain_gate.filter_tools(
++                    self._viki_task_context,
++                    tuple(tools_payload),
++                )
++            )
++        except Exception as exc:
++            log.exception("tool_use_loop: VIKI tool projection failed closed")
++            raise RuntimeError("VIKI tool projection failed closed") from exc
++
++    def _viki_authorize_tool_call(
++        self,
++        tool_name: str,
++        tool_args: dict[str, Any],
++    ) -> tuple[bool, str]:
++        """Run the VIKI pre-execution entitlement + typed-args gate."""
++        if self._viki_brain_gate is None:
++            return True, ""
++        try:
++            return self._viki_brain_gate.authorize_call(
++                self._viki_task_context,
++                tool_name,
++                tool_args,
++            )
++        except Exception as exc:
++            log.exception("tool_use_loop: VIKI invocation gate failed closed")
++            return False, f"VIKI invocation gate failure: {type(exc).__name__}"
+@@ -943,1 +977,1 @@ class ToolUseLoop
+-        tools_payload = self._tool_schemas()
++        tools_payload = self._viki_filter_tool_schemas(self._tool_schemas())
+@@ -1507,3 +1541,27 @@ class ToolUseLoop
+                         "instead of calling the tool again with the same value."
+                     ),
+                 }
++                elif (
++                    self._viki_brain_gate is not None
++                    and not (
++                        viki_decision := self._viki_authorize_tool_call(
++                            tool_name, tool_args
++                        )
++                    )[0]
++                ):
++                    viki_allowed, viki_reason = viki_decision
++                    if not viki_allowed:
++                        log.info(
++                            "tool_use_loop: VIKI gate blocked %s: %s",
++                            tool_name,
++                            viki_reason,
++                        )
++                        await self._publish_guard_denied(
++                            tool_name,
++                            f"viki: {viki_reason}",
++                            tid,
++                        )
++                        tool_result_payload = {
++                            "success": False,
++                            "blocked": True,
++                            "output": None,
++                            "error": "Tool invocation denied by the VIKI policy gate.",
++                        }
+                 else:
+                     # Stamp the turn's resolved output language so deterministic
+                     # tool readbacks (computer_use "On it"/"Done") speak the

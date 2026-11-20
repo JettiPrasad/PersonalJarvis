@@ -93,6 +93,7 @@ function seedState() {
       provider: "claude-api",
       model: "",
       effort: "high",
+      thinkingEnabled: false,
       permissionMode: "acceptEdits",
       buildMode: "acceptEdits",
       cwd: "C:\\work",

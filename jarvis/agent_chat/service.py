@@ -238,6 +238,10 @@ class AgentChatService:
         title: str = "",
         surface: str = DEFAULT_SURFACE,
     ) -> AgentChatSession:
+        provider_lock = self.viki_provider_lock(surface)
+        if provider_lock is not None:
+            provider = provider_lock["provider"]
+            model = provider_lock["model"]
         row = provider_row(provider)
         if row is None and not supports_api_runner(provider):
             raise ValueError(f"Unknown agent-chat provider: {provider!r}")
@@ -262,6 +266,24 @@ class AgentChatService:
             title=title,
             surface=surface,
         )
+
+    @staticmethod
+    def viki_provider_lock(surface: str) -> dict[str, str] | None:
+        """The active VIKI brain is authoritative for its front-page chat."""
+        if surface != "jarvis":
+            return None
+        from jarvis.core.runtime_refs import get_brain_manager
+
+        brain = get_brain_manager()
+        if brain is None or getattr(brain, "_viki_runtime", None) is None:
+            return None
+        provider = str(getattr(brain, "active_provider", "") or "").strip().lower()
+        if provider != "ollama":
+            raise RuntimeError(
+                "VIKI_PROVIDER_POLICY_VIOLATION: active provider must be 'ollama'"
+            )
+        model = str(brain._fast_model(provider) or "")
+        return {"provider": provider, "model": model}
 
     def is_running(self, session_id: str) -> bool:
         run = self._running.get(session_id)
@@ -380,6 +402,7 @@ class AgentChatService:
         output_language: str = "",
         native_goal: bool = False,
         display_text: str | None = None,
+        thinking_enabled: bool = False,
     ) -> str:
         """Persist the person's message and start the turn. Returns turn_id.
 
@@ -397,7 +420,21 @@ class AgentChatService:
         if session is None:
             raise NoSuchSession(session_id)
         selected_runner = None
-        if session.surface == "jarvis":
+        provider_lock = self.viki_provider_lock(session.surface)
+        if provider_lock is not None:
+            provider = provider_lock["provider"]
+            model = provider_lock["model"]
+            if (session.provider, session.model) != (provider, model):
+                session = replace(
+                    session,
+                    provider=provider,
+                    model=model,
+                    effort="",
+                    vendor_session=None,
+                )
+                self.store.reseat_session(session_id, provider=provider, model=model)
+            selected_runner = "brain"
+        elif session.surface == "jarvis":
             from jarvis.core.model_selection import worker_selection
             from jarvis.core.runtime_refs import get_brain_manager
             from jarvis.core.task_agent import subscription_seat
@@ -534,6 +571,11 @@ class AgentChatService:
                     # the kit would only be a way to raise an AttributeError
                     # on every turn.
                     "effort": normalize_effort(session.provider, session.effort),
+                    **(
+                        {"thinking_enabled": thinking_enabled is True}
+                        if session.provider == "ollama"
+                        else {}
+                    ),
                     "runner": runner,
                     "surface": session.surface,
                 },
@@ -576,6 +618,9 @@ class AgentChatService:
                             prompt,
                             bridge=self._bridge_for(bus),
                             always_allowed=self.always_allowed(session_id),
+                            thinking_enabled=(
+                                thinking_enabled if session.provider == "ollama" else None
+                            ),
                             **({"tool_choices": selected} if selected else {}),
                         )
                 elif supports_cli_runner(runner):

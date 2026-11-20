@@ -350,7 +350,17 @@ class OllamaBrain:
         # Invariant at this point: either the request carries no images, or the
         # model just negotiated declares ``vision`` — so the streamer may encode
         # them.
-        async for delta in stream_complete(client, run_model, req, supports_vision=True):
+        async for delta in stream_complete(
+            client,
+            run_model,
+            req,
+            extra_body=(
+                {"think": req.thinking_enabled}
+                if req.thinking_enabled is not None
+                else None
+            ),
+            supports_vision=True,
+        ):
             yield delta
 
     def _model_options(self, model: str) -> OllamaModelOptions | None:

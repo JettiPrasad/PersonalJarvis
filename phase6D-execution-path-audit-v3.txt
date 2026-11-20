@@ -1,0 +1,1205 @@
+PHASE 6D-CLOSE / STEP 7B — EXECUTION PATH AUDIT V3
+================================================================================
+Repository: C:\Users\LOCAL_TEST\PersonalJarvis
+Python files scanned: 1308
+Execution-like hits: 537
+High-signal/possible tool hits: 71
+Production hits (jarvis/): 537
+Test hits (tests/): 0
+
+CLASSIFICATION RUBRIC
+A = VIKI-gated and proven on the actual reachable path
+B = unreachable while VIKI is enabled, with source evidence
+C = reachable bypass / remediation required
+D = false positive / non-tool execution
+UNRESOLVED = this report alone does not prove the classification
+
+IMPORTANT: source inventory is not proof. Determine callers, object binding, reachability, and VIKI enforcement before PASS.
+
+HIGH-SIGNAL PRODUCTION PATHS
+--------------------------------------------------------------------------------
+[1] jarvis\admin\ipc.py:268
+    kind       : execute
+    receiver   : self._executor
+    scope      : handle_raw
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._executor.execute(op)
+
+[2] jarvis\agent_chat\control.py:412
+    kind       : execute
+    receiver   : executor
+    scope      : run
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, args, trace_id=handle.trace_id, user_utterance=text, config_snapshot={ "approval_surface": "interactive", "approval_ref": ref, "tool_origin": "society", "cwd": session.cwd, }, )
+
+[3] jarvis\artifacts\source_data.py:211
+    kind       : execute
+    receiver   : executor
+    scope      : _run
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, args, user_utterance=utterance, trace_id=trace_id, rationale="facts for an artifact about the user's own data", )
+
+[4] jarvis\brain\factory.py:939
+    kind       : ToolExecutor()
+    receiver   : ToolExecutor
+    scope      : _phase2_full_brain
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: creates ToolExecutor; determine whether its reachable execution path is VIKI-covered
+    source     : ToolExecutor( bus, evaluator, approval, default_timeout_s=config.safety.tool_approval_timeout_s, )
+
+[5] jarvis\brain\factory.py:1615
+    kind       : ToolExecutor()
+    receiver   : ToolExecutor
+    scope      : _legacy_full_brain
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: creates ToolExecutor; determine whether its reachable execution path is VIKI-covered
+    source     : ToolExecutor( bus, evaluator, approval, default_timeout_s=config.safety.tool_approval_timeout_s, )
+
+[6] jarvis\brain\launcher.py:95
+    kind       : ToolExecutor()
+    receiver   : ToolExecutor
+    scope      : _run
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: creates ToolExecutor; determine whether its reachable execution path is VIKI-covered
+    source     : ToolExecutor( bus, evaluator, approval, default_timeout_s=config.safety.tool_approval_timeout_s, )
+
+[7] jarvis\brain\manager.py:5447
+    kind       : execute
+    receiver   : self._tool_executor
+    scope      : _prefetch_activity_block
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._tool_executor.execute( tool, {"query": user_text, "since_minutes": 1440}, user_utterance=user_text, trace_id=trace_id, )
+
+[8] jarvis\brain\manager.py:6563
+    kind       : execute
+    receiver   : self._tool_executor
+    scope      : _maybe_dispatch_skill_mission
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._tool_executor.execute( tool, args, user_utterance=user_text, trace_id=trace_id or uuid4(), )
+
+[9] jarvis\brain\manager.py:7235
+    kind       : execute
+    receiver   : self._tool_executor
+    scope      : _run_navigation_fast_path
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._tool_executor.execute( tool, {"section": section}, user_utterance=user_text, trace_id=tid, )
+
+[10] jarvis\brain\manager.py:7299
+    kind       : execute
+    receiver   : self._tool_executor
+    scope      : _run_society_inventory_fast_path
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._tool_executor.execute( tool, {}, user_utterance=user_text, config_snapshot={"output_language": out_lang}, trace_id=trace_id or uuid4(), )
+
+[11] jarvis\brain\manager.py:9064
+    kind       : execute
+    receiver   : self._tool_executor
+    scope      : _run_local_action_fast_path
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._tool_executor.execute( tool, dict(call.args), user_utterance=user_text, trace_id=tid, )
+
+[12] jarvis\brain\manager.py:9348
+    kind       : execute
+    receiver   : self._tool_executor
+    scope      : _run_computer_use_background
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._tool_executor.execute( tool, { "harness": harness_name, "prompt": prompt, "timeout_s": timeout_s, # Thread the turn's language to the in-harness verifier so # its spoken `proof` matches the frame's language (live bug # 2026-06-27: a German turn read back
+
+[13] jarvis\brain\manager.py:9745
+    kind       : execute
+    receiver   : self._tool_executor
+    scope      : _run_wiki_ingest_background
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._tool_executor.execute( tool, {"text": text, "source": "voice:wiki-command"}, user_utterance=user_text, trace_id=trace_id, )
+
+[14] jarvis\brain\manager.py:10106
+    kind       : execute_confirmed
+    receiver   : self._tool_executor
+    scope      : _resume_voice_confirm
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._tool_executor.execute_confirmed( pending.trace_id, user_utterance=user_text, )
+
+[15] jarvis\brain\manager.py:10305
+    kind       : execute
+    receiver   : self._tool_executor
+    scope      : _force_spawn_worker
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._tool_executor.execute( tool, args, user_utterance=user_text, config_snapshot={"output_language": out_lang}, trace_id=tid, )
+
+[16] jarvis\brain\manager.py:10386
+    kind       : execute
+    receiver   : self._tool_executor
+    scope      : _recover_leaked_spawn
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._tool_executor.execute( tool, args, user_utterance=user_text, config_snapshot={"output_language": out_lang}, trace_id=trace_id, )
+
+[17] jarvis\brain\manager.py:10444
+    kind       : execute
+    receiver   : self._tool_executor
+    scope      : _recover_leaked_tool
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._tool_executor.execute( tool, inp, user_utterance=user_text, trace_id=trace_id, )
+
+[18] jarvis\brain\manager.py:13132
+    kind       : ToolExecutor()
+    receiver   : ToolExecutor
+    scope      : _build_tool_snapshot
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: creates ToolExecutor; determine whether its reachable execution path is VIKI-covered
+    source     : ToolExecutor( self._bus, evaluator, approval, default_timeout_s=self._config.safety.tool_approval_timeout_s, )
+
+[19] jarvis\brain\tool_gateway.py:183
+    kind       : execute
+    receiver   : executor
+    scope      : execute
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, dict(arguments), user_utterance=request.user_utterance, config_snapshot=config_snapshot, trace_id=request.trace_id, rationale=request.rationale, cancel_token=request.cancel_token, )
+
+[20] jarvis\brain\tool_use_loop.py:1557
+    kind       : execute
+    receiver   : self._executor
+    scope      : run
+    decorators : (none)
+    VIKI-near  : YES
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._executor.execute( tool, tool_args, user_utterance=user_utterance, config_snapshot={ **self._tool_context, "output_language": out_lang, "voice_confirm": voice_confirm, }, trace_id=tid, # Session-Decision-Log: the model's natural-language text # emitted al
+
+[21] jarvis\cu\engine.py:420
+    kind       : execute
+    receiver   : executor
+    scope      : _dispatch_tool
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, args, user_utterance="computer-use", trace_id=trace_id, )
+
+[22] jarvis\harness\action_registry.py:230
+    kind       : execute
+    receiver   : executor
+    scope      : _composite_open_new_tab
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( hotkey_tool, {"keys": ["cmd" if detect_platform() == "darwin" else "ctrl", "t"]}, user_utterance="open_new_tab", trace_id=trace_id, )
+
+[23] jarvis\harness\action_registry.py:266
+    kind       : execute
+    receiver   : executor
+    scope      : _composite_run_terminal_command
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( type_tool, {"text": command}, user_utterance="run_terminal_command", trace_id=trace_id, )
+
+[24] jarvis\harness\action_registry.py:272
+    kind       : execute
+    receiver   : executor
+    scope      : _composite_run_terminal_command
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( hotkey_tool, {"keys": ["enter"]}, user_utterance="run_terminal_command", trace_id=trace_id, )
+
+[25] jarvis\harness\screenshot_only_loop.py:3195
+    kind       : execute
+    receiver   : executor
+    scope      : _dispatch_raw_click
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, args, user_utterance="computer-use", trace_id=trace_id, )
+
+[26] jarvis\harness\screenshot_only_loop.py:3531
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( hotkey_tool, {"keys": ["ctrl", "a"]}, user_utterance="computer-use", trace_id=trace_id, )
+
+[27] jarvis\harness\screenshot_only_loop.py:3546
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, {"text": str(obj.get("text", ""))}, user_utterance="computer-use", trace_id=trace_id, )
+
+[28] jarvis\harness\screenshot_only_loop.py:3593
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, {"keys": list(keys)}, user_utterance="computer-use", trace_id=trace_id, )
+
+[29] jarvis\harness\screenshot_only_loop.py:3615
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, {"name": str(obj.get("name", ""))}, user_utterance="computer-use", trace_id=trace_id, )
+
+[30] jarvis\harness\screenshot_only_loop.py:3669
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, args, user_utterance="computer-use", trace_id=trace_id, )
+
+[31] jarvis\harness\screenshot_only_loop.py:3700
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( drag_tool, {"x1": start_x, "y1": start_y, "x2": end_x, "y2": end_y, "duration_ms": duration_ms}, user_utterance="computer-use", trace_id=trace_id, )
+
+[32] jarvis\harness\screenshot_only_loop.py:3739
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, {"app_name": str(obj.get("name", ""))}, user_utterance="computer-use", trace_id=trace_id, )
+
+[33] jarvis\harness\screenshot_only_loop.py:3769
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( sw_tool, {"title_contains": title}, user_utterance="computer-use", trace_id=trace_id, )
+
+[34] jarvis\harness\screenshot_only_loop_june13.py:1711
+    kind       : execute
+    receiver   : executor
+    scope      : _dispatch_raw_click
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, args, user_utterance="computer-use", trace_id=trace_id, )
+
+[35] jarvis\harness\screenshot_only_loop_june13.py:1884
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, {"text": str(obj.get("text", ""))}, user_utterance="computer-use", trace_id=trace_id, )
+
+[36] jarvis\harness\screenshot_only_loop_june13.py:1910
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, {"keys": list(keys)}, user_utterance="computer-use", trace_id=trace_id, )
+
+[37] jarvis\harness\screenshot_only_loop_june13.py:1932
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, {"name": str(obj.get("name", ""))}, user_utterance="computer-use", trace_id=trace_id, )
+
+[38] jarvis\harness\screenshot_only_loop_june13.py:1976
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, args, user_utterance="computer-use", trace_id=trace_id, )
+
+[39] jarvis\harness\screenshot_only_loop_june13.py:1999
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, {"app_name": str(obj.get("name", ""))}, user_utterance="computer-use", trace_id=trace_id, )
+
+[40] jarvis\harness\screenshot_only_loop_stable.py:2777
+    kind       : execute
+    receiver   : executor
+    scope      : _dispatch_raw_click
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, args, user_utterance="computer-use", trace_id=trace_id, )
+
+[41] jarvis\harness\screenshot_only_loop_stable.py:3100
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( hotkey_tool, {"keys": ["ctrl", "a"]}, user_utterance="computer-use", trace_id=trace_id, )
+
+[42] jarvis\harness\screenshot_only_loop_stable.py:3115
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, {"text": str(obj.get("text", ""))}, user_utterance="computer-use", trace_id=trace_id, )
+
+[43] jarvis\harness\screenshot_only_loop_stable.py:3141
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, {"keys": list(keys)}, user_utterance="computer-use", trace_id=trace_id, )
+
+[44] jarvis\harness\screenshot_only_loop_stable.py:3163
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, {"name": str(obj.get("name", ""))}, user_utterance="computer-use", trace_id=trace_id, )
+
+[45] jarvis\harness\screenshot_only_loop_stable.py:3207
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, args, user_utterance="computer-use", trace_id=trace_id, )
+
+[46] jarvis\harness\screenshot_only_loop_stable.py:3254
+    kind       : execute
+    receiver   : executor
+    scope      : _execute_action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( tool, {"app_name": str(obj.get("name", ""))}, user_utterance="computer-use", trace_id=trace_id, )
+
+[47] jarvis\live\native.py:303
+    kind       : execute
+    receiver   : self._tools
+    scope      : _call
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : POSSIBLE TOOL PATH; inspect
+    source     : self._tools.execute( f"{self._wire_epoch}:{event.call_id or uuid4()}", event.tool_name, event.tool_args or {}, revision, )
+
+[48] jarvis\live\session.py:517
+    kind       : execute
+    receiver   : self._tools
+    scope      : _run_calls
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : POSSIBLE TOOL PATH; inspect
+    source     : self._tools.execute( f"{self._wire_epoch}:{item['call_id']}", item["name"], arguments, revision )
+
+[49] jarvis\live\tools.py:222
+    kind       : execute_confirmed
+    receiver   : self.gateway
+    scope      : _execute
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+    source     : self.gateway.execute_confirmed(trace, self._request(trace))
+
+[50] jarvis\live\tools.py:224
+    kind       : execute_confirmed
+    receiver   : self.gateway
+    scope      : _execute
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+    source     : self.gateway.execute_confirmed(trace, self._request(trace))
+
+[51] jarvis\live\tools.py:252
+    kind       : execute
+    receiver   : self.gateway
+    scope      : _execute
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+    source     : self.gateway.execute(canonical, args, self._request(trace))
+
+[52] jarvis\live\tools.py:265
+    kind       : execute
+    receiver   : self.gateway
+    scope      : _execute
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+    source     : self.gateway.execute(canonical, args, self._request(trace))
+
+[53] jarvis\mcp\jarvis_tools_server.py:264
+    kind       : execute
+    receiver   : gateway
+    scope      : _call_tool
+    decorators : server.call_tool()
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+    source     : gateway.execute(name, dict(arguments or {}), request)
+
+[54] jarvis\missions\workers\worker_tool_broker.py:380
+    kind       : execute
+    receiver   : self.gateway
+    scope      : execute
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+    source     : self.gateway.execute( name, dict(arguments), SupervisorToolRequest( trace_id=trace_id, origin="mission_worker", user_utterance=self.task_text, rationale="Mission worker requested a supervisor-granted tool.", mission_id=self.mission_id, worker_id=self.worker_id
+
+[55] jarvis\missions\workers\worker_tool_broker.py:511
+    kind       : execute
+    receiver   : self._scope
+    scope      : execute
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+    source     : self._scope.execute(name, arguments)
+
+[56] jarvis\missions\workers\worker_tool_broker.py:629
+    kind       : execute
+    receiver   : scope
+    scope      : do_POST
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+    source     : scope.execute(name, arguments)
+
+[57] jarvis\plugins\tool\message_agent.py:36
+    kind       : execute
+    receiver   : MessageAgentTool(runtime, runtime.lead_id)
+    scope      : execute
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : POSSIBLE TOOL PATH; inspect
+    source     : MessageAgentTool(runtime, runtime.lead_id).execute(args, ctx)
+
+[58] jarvis\realtime\session.py:12285
+    kind       : execute
+    receiver   : gateway
+    scope      : _ground_public_fact
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+    source     : gateway.execute( "search_web", {"query": query, "max_results": 5}, SupervisorToolRequest( trace_id=self._turn_trace_id or uuid4(), origin="realtime_grounding", user_utterance=query, rationale=( "The active realtime model requires public-fact " "grounding befor
+
+[59] jarvis\realtime\tools.py:931
+    kind       : execute
+    receiver   : self._gateway
+    scope      : _execute_tool
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+    source     : self._gateway.execute( name, arguments, SupervisorToolRequest( trace_id=trace_id, origin="realtime", user_utterance=self._last_user_text, rationale="Realtime model requested an available Jarvis tool.", config_snapshot={ "output_language": self._language, "voic
+
+[60] jarvis\realtime\tools.py:946
+    kind       : execute
+    receiver   : self._executor
+    scope      : _execute_tool
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._executor.execute( tool, arguments, user_utterance=self._last_user_text, config_snapshot={ "output_language": self._language, "voice_confirm": True, }, trace_id=trace_id, rationale="Realtime model requested an available Jarvis tool.", )
+
+[61] jarvis\realtime\tools.py:960
+    kind       : execute_confirmed
+    receiver   : self._gateway
+    scope      : _execute_confirmed
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+    source     : self._gateway.execute_confirmed( trace_id, SupervisorToolRequest( trace_id=trace_id, origin="realtime", user_utterance=self._last_user_text, config_snapshot={"output_language": self._language}, ), )
+
+[62] jarvis\realtime\tools.py:969
+    kind       : execute_confirmed
+    receiver   : self._executor
+    scope      : _execute_confirmed
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._executor.execute_confirmed( trace_id, user_utterance=self._last_user_text, config_snapshot={"output_language": self._language}, )
+
+[63] jarvis\safety\tool_executor.py:513
+    kind       : execute
+    receiver   : tool
+    scope      : execute
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: direct Tool.execute path; inspect for ToolExecutor bypass
+    source     : tool.execute(args, ctx)
+
+[64] jarvis\safety\tool_executor.py:576
+    kind       : execute
+    receiver   : tool
+    scope      : execute_confirmed
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: direct Tool.execute path; inspect for ToolExecutor bypass
+    source     : tool.execute(args, ctx)
+
+[65] jarvis\skills\runner.py:396
+    kind       : execute
+    receiver   : tool_obj
+    scope      : run
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: direct Tool.execute path; inspect for ToolExecutor bypass
+    source     : tool_obj.execute(tool_args, ctx)
+
+[66] jarvis\society\browser\bridge.py:247
+    kind       : execute
+    receiver   : executor
+    scope      : action
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( ApprovedBrowserAction(payload["apply"], read_only=read_only), {"action": proposal}, user_utterance=getattr(ctx, "user_utterance", ""), trace_id=trace if isinstance(trace, UUID) else uuid4(), config_snapshot=getattr(ctx, "config", {}), )
+
+[67] jarvis\society\learning.py:379
+    kind       : execute
+    receiver   : tool
+    scope      : _remember
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: direct Tool.execute path; inspect for ToolExecutor bypass
+    source     : tool.execute( {"kind": "memory", "text": f"Learned skill `{slug}` ({name}).", "origin": "agent"}, None, )
+
+[68] jarvis\society\review.py:288
+    kind       : execute
+    receiver   : executor
+    scope      : review_turn
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute( WikiNoteTool(runtime, agent_id), { "kind": "memory", "text": text, "origin": "user" if any(quote in user for user in users) else "tool", "operation": "replace" if old else "add", "old_text": old, "importance": int(item.get("importance", 5)), 
+
+[69] jarvis\tasks\runner.py:702
+    kind       : execute
+    receiver   : self._executor
+    scope      : _run_tool_call
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._executor.execute( tool, dict(action.args), user_utterance=f"<task:{task_id}>", )
+
+[70] jarvis\workflows\runner.py:161
+    kind       : execute
+    receiver   : executor
+    scope      : execute
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : executor.execute(tool, args, **kwargs)
+
+[71] jarvis\workflows\runner.py:560
+    kind       : execute
+    receiver   : self._executor
+    scope      : _run_tool_call
+    decorators : (none)
+    VIKI-near  : NO
+    heuristic  : HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+    source     : self._executor.execute( tool, expanded_args, user_utterance=f"<workflow:{step.tool_name}>", )
+
+ToolExecutor CONSTRUCTION SITES
+--------------------------------------------------------------------------------
+jarvis\brain\factory.py:939 | scope=_phase2_full_brain | VIKI-near=NO | ToolExecutor( bus, evaluator, approval, default_timeout_s=config.safety.tool_approval_timeout_s, )
+jarvis\brain\factory.py:1615 | scope=_legacy_full_brain | VIKI-near=NO | ToolExecutor( bus, evaluator, approval, default_timeout_s=config.safety.tool_approval_timeout_s, )
+jarvis\brain\launcher.py:95 | scope=_run | VIKI-near=NO | ToolExecutor( bus, evaluator, approval, default_timeout_s=config.safety.tool_approval_timeout_s, )
+jarvis\brain\manager.py:13132 | scope=_build_tool_snapshot | VIKI-near=NO | ToolExecutor( self._bus, evaluator, approval, default_timeout_s=self._config.safety.tool_approval_timeout_s, )
+
+ALL PRODUCTION EXECUTION-LIKE HITS
+--------------------------------------------------------------------------------
+jarvis\admin\ipc.py:268 | execute | receiver=self._executor | scope=handle_raw | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\agent_chat\control.py:412 | execute | receiver=executor | scope=run | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\agent_chat\control_store.py:37 | execute | receiver=self._db | scope=__init__ | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\control_store.py:45 | execute | receiver=self._db | scope=__init__ | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\control_store.py:53 | execute | receiver=self._db | scope=get | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\control_store.py:65 | execute | receiver=self._db | scope=save | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\control_store.py:74 | execute | receiver=self._db | scope=save_inputs | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\control_store.py:83 | execute | receiver=self._db | scope=inputs | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\control_store.py:95 | execute | receiver=self._db | scope=delete | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\control_store.py:107 | execute | receiver=self._db | scope=claim | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\control_store.py:121 | execute | receiver=self._db | scope=claim | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\control_store.py:130 | execute | receiver=self._db | scope=finish | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:127 | execute | receiver=self._conn | scope=__init__ | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:139 | execute | receiver=self._conn | scope=_migrate | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:144 | execute | receiver=self._conn | scope=_migrate | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:151 | execute | receiver=self._conn | scope=_migrate | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:182 | execute | receiver=self._conn | scope=create_session | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:196 | execute | receiver=self._conn | scope=get_session | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:207 | execute | receiver=self._conn | scope=list_sessions | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:212 | execute | receiver=self._conn | scope=list_sessions | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:240 | execute | receiver=self._conn | scope=update_session | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:255 | execute | receiver=self._conn | scope=data_version | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:261 | execute | receiver=self._conn | scope=set_data_version | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:267 | execute | receiver=self._conn | scope=sessions_on | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:283 | execute | receiver=self._conn | scope=reseat_session | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:292 | execute | receiver=self._conn | scope=delete_session | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:295 | execute | receiver=self._conn | scope=delete_session | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:314 | execute | receiver=self._conn | scope=append_event | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:320 | execute | receiver=self._conn | scope=append_event | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:327 | execute | receiver=self._conn | scope=append_event | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:337 | execute | receiver=self._conn | scope=append_event | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:343 | execute | receiver=self._conn | scope=append_event | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agent_chat\store.py:368 | execute | receiver=self._conn | scope=list_events | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agentic_ide\agent_sessions.py:599 | execute | receiver=con | scope=_opencode_rows | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\agentic_ide\agent_sessions.py:1155 | execute | receiver=conn | scope=_agy_summaries_for_cwd | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\artifacts\source_data.py:211 | execute | receiver=executor | scope=_run | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\board\aggregator.py:275 | execute | receiver=self.db | scope=_get_last_run_ns | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:318 | execute | receiver=self.db | scope=export_all_for_federation | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:324 | execute | receiver=self.db | scope=export_all_for_federation | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:480 | execute | receiver=conn | scope=_aggregate_sessions | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:502 | execute | receiver=conn | scope=_aggregate_sessions | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:539 | execute | receiver=conn | scope=_read_prune_horizon | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:576 | execute | receiver=conn | scope=_upsert_daily_stats | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:582 | execute | receiver=conn | scope=_upsert_daily_stats | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:616 | execute | receiver=conn | scope=_refresh_personal_records | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:630 | execute | receiver=conn | scope=_refresh_personal_records | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:644 | execute | receiver=conn | scope=_refresh_personal_records | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:658 | execute | receiver=conn | scope=_refresh_personal_records | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:672 | execute | receiver=conn | scope=_refresh_personal_records | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:686 | execute | receiver=conn | scope=_refresh_personal_records | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:701 | execute | receiver=conn | scope=_refresh_personal_records | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:703 | execute | receiver=conn | scope=_refresh_personal_records | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:722 | execute | receiver=conn | scope=_set_meta | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:805 | execute | receiver=conn | scope=_ensure_daily_stats_columns | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\aggregator.py:809 | execute | receiver=conn | scope=_ensure_daily_stats_columns | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\evaluator.py:80 | execute | receiver=self._conn | scope=_hydrate | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\evaluator.py:100 | execute | receiver=self._conn | scope=_persist | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\evaluator.py:134 | execute | receiver=self._conn | scope=hours_saved_last_7d | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\evaluator.py:313 | execute | receiver=conn | scope=_write_unlock | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\evaluator.py:354 | execute | receiver=conn | scope=list_all | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\profile.py:101 | execute | receiver=conn | scope=insert | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\profile.py:113 | execute | receiver=conn | scope=latest | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\profile.py:131 | execute | receiver=conn | scope=previous | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\profile.py:156 | execute | receiver=conn | scope=record_feedback | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\profile.py:175 | execute | receiver=conn | scope=recent_feedback | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\profile.py:467 | execute | receiver=conn | scope=_load_recent_episodes | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\profile.py:506 | execute | receiver=conn | scope=_load_mission_stats | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\profile.py:511 | execute | receiver=conn | scope=_load_mission_stats | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\profile.py:526 | execute | receiver=conn | scope=_load_mission_stats | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\scheduler.py:210 | execute | receiver=conn | scope=_read_meta | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\scheduler.py:220 | execute | receiver=conn | scope=_write_meta | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\store.py:66 | execute | receiver=conn | scope=summary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\store.py:86 | execute | receiver=conn | scope=summary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\store.py:106 | execute | receiver=conn | scope=summary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\store.py:175 | execute | receiver=conn | scope=heatmap | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\store.py:226 | execute | receiver=conn | scope=tools | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\store.py:264 | execute | receiver=conn | scope=categories | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\store.py:269 | execute | receiver=conn | scope=categories | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\store.py:302 | execute | receiver=conn | scope=records | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\store.py:331 | execute | receiver=conn | scope=days_observed | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\store.py:369 | execute | receiver=conn | scope=_active | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\store.py:392 | execute | receiver=conn | scope=_calc_longest_streak | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\sync.py:146 | execute | receiver=conn | scope=_read_achievements | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\board\sync.py:173 | execute | receiver=conn | scope=_read_latest_bio_text | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\brain\factory.py:939 | ToolExecutor() | receiver=ToolExecutor | scope=_phase2_full_brain | VIKI-near=NO | HIGH-SIGNAL: creates ToolExecutor; determine whether its reachable execution path is VIKI-covered
+jarvis\brain\factory.py:1615 | ToolExecutor() | receiver=ToolExecutor | scope=_legacy_full_brain | VIKI-near=NO | HIGH-SIGNAL: creates ToolExecutor; determine whether its reachable execution path is VIKI-covered
+jarvis\brain\launcher.py:95 | ToolExecutor() | receiver=ToolExecutor | scope=_run | VIKI-near=NO | HIGH-SIGNAL: creates ToolExecutor; determine whether its reachable execution path is VIKI-covered
+jarvis\brain\manager.py:5447 | execute | receiver=self._tool_executor | scope=_prefetch_activity_block | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\brain\manager.py:6563 | execute | receiver=self._tool_executor | scope=_maybe_dispatch_skill_mission | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\brain\manager.py:7235 | execute | receiver=self._tool_executor | scope=_run_navigation_fast_path | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\brain\manager.py:7299 | execute | receiver=self._tool_executor | scope=_run_society_inventory_fast_path | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\brain\manager.py:9064 | execute | receiver=self._tool_executor | scope=_run_local_action_fast_path | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\brain\manager.py:9348 | execute | receiver=self._tool_executor | scope=_run_computer_use_background | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\brain\manager.py:9745 | execute | receiver=self._tool_executor | scope=_run_wiki_ingest_background | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\brain\manager.py:10106 | execute_confirmed | receiver=self._tool_executor | scope=_resume_voice_confirm | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\brain\manager.py:10305 | execute | receiver=self._tool_executor | scope=_force_spawn_worker | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\brain\manager.py:10386 | execute | receiver=self._tool_executor | scope=_recover_leaked_spawn | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\brain\manager.py:10444 | execute | receiver=self._tool_executor | scope=_recover_leaked_tool | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\brain\manager.py:13132 | ToolExecutor() | receiver=ToolExecutor | scope=_build_tool_snapshot | VIKI-near=NO | HIGH-SIGNAL: creates ToolExecutor; determine whether its reachable execution path is VIKI-covered
+jarvis\brain\tool_gateway.py:183 | execute | receiver=executor | scope=execute | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\brain\tool_use_loop.py:1557 | execute | receiver=self._executor | scope=run | VIKI-near=YES | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\clis\usage_log.py:93 | execute | receiver=cur | scope=record_start | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:113 | execute | receiver=cur | scope=record_finish | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:128 | execute | receiver=cur | scope=record_failure | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:164 | execute | receiver=cur | scope=list_for | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:182 | execute | receiver=cur | scope=list_for_trace | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:194 | execute | receiver=cur | scope=count_for | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:198 | execute | receiver=cur | scope=last_used_at | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:211 | execute | receiver=cur | scope=stats_for | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:219 | execute | receiver=cur | scope=stats_for | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:225 | execute | receiver=cur | scope=stats_for | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:241 | execute | receiver=cur | scope=purge_older_than | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:246 | execute | receiver=cur | scope=delete_for | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:259 | execute | receiver=cur | scope=_ensure_schema | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:280 | execute | receiver=cur | scope=_ensure_schema | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:284 | execute | receiver=cur | scope=_ensure_schema | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:285 | execute | receiver=cur | scope=_ensure_schema | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:296 | execute | receiver=self._conn | scope=_connection | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:297 | execute | receiver=self._conn | scope=_connection | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\clis\usage_log.py:298 | execute | receiver=self._conn | scope=_connection | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\control\cost.py:246 | execute | receiver=conn | scope=_load_today_total | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\control\cost.py:260 | execute | receiver=conn | scope=_flush_ledger | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1370 | execute | receiver=conn | scope=_scan_antigravity | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1378 | execute | receiver=conn | scope=_scan_antigravity | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1456 | execute | receiver=conn | scope=_scan_opencode | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1617 | execute | receiver=conn | scope=_open_rw | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1618 | execute | receiver=conn | scope=_open_rw | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1620 | execute | receiver=conn | scope=_open_rw | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1623 | execute | receiver=conn | scope=_open_rw | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1643 | execute | receiver=conn | scope=_migrate | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1646 | execute | receiver=conn | scope=_migrate | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1650 | execute | receiver=conn | scope=_migrate | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1654 | execute | receiver=conn | scope=_migrate | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1668 | execute | receiver=conn | scope=_migrate | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1674 | execute | receiver=conn | scope=_has_rows | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1679 | execute | receiver=conn | scope=_has_rows | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1754 | execute | receiver=conn | scope=_forget_vanished | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1762 | execute | receiver=conn | scope=_resume_rows | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1882 | execute | receiver=conn | scope=entries | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1926 | execute | receiver=conn | scope=rollups | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:1973 | execute | receiver=conn | scope=index_state | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:2055 | execute | receiver=conn | scope=_drop_rows | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:2061 | execute | receiver=conn | scope=_rows_of | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:2083 | execute | receiver=conn | scope=_commit_file | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\cli_usage_index.py:2087 | execute | receiver=conn | scope=_commit_file | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\ledger.py:185 | execute | receiver=conn | scope=_run | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\ledger.py:207 | execute | receiver=conn | scope=_open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\ledger.py:208 | execute | receiver=conn | scope=_open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\ledger.py:284 | execute | receiver=conn | scope=read_usage | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\sources.py:135 | execute | receiver=conn | scope=_has_table | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\sources.py:188 | execute | receiver=conn | scope=_voice_entries | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\sources.py:198 | execute | receiver=conn | scope=_voice_entries | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\sources.py:341 | execute | receiver=conn | scope=_agent_chat_entries | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\sources.py:355 | execute | receiver=conn | scope=_agent_chat_entries | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\sources.py:373 | execute | receiver=conn | scope=_agent_chat_entries | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\sources.py:463 | execute | receiver=conn | scope=_mission_entries | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\sources.py:466 | execute | receiver=conn | scope=_mission_entries | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\sources.py:480 | execute | receiver=conn | scope=_mission_entries | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\costs\sources.py:560 | execute | receiver=conn | scope=_speech_entries | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\cu\engine.py:420 | execute | receiver=executor | scope=_dispatch_tool | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\docs\search.py:76 | execute | receiver=connection | scope=_configure_connection | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\docs\search.py:78 | execute | receiver=connection | scope=_configure_connection | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\docs\search.py:79 | execute | receiver=connection | scope=_configure_connection | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\docs\search.py:115 | execute | receiver=self._conn | scope=upsert | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\docs\search.py:118 | execute | receiver=self._conn | scope=upsert | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\docs\search.py:129 | execute | receiver=self._conn | scope=delete | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\docs\search.py:202 | execute | receiver=temp_connection | scope=replace_all | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\docs\search.py:228 | execute | receiver=connection | scope=_populate_replacement | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\docs\search.py:238 | execute | receiver=connection | scope=_populate_replacement | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\docs\search.py:240 | execute | receiver=connection | scope=_populate_replacement | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\docs\search.py:282 | execute | receiver=self._conn | scope=query | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\messages.py:60 | execute | receiver=self._conn | scope=add | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\messages.py:85 | execute | receiver=self._conn | scope=list_for_friend | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\messages.py:107 | execute | receiver=self._conn | scope=delete_for_friend | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\peer.py:123 | execute | receiver=self._conn | scope=upsert | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\peer.py:153 | execute | receiver=self._conn | scope=get | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\peer.py:163 | execute | receiver=self._conn | scope=get_by_node | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\peer.py:173 | execute | receiver=self._conn | scope=list_all | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\peer.py:182 | execute | receiver=self._conn | scope=delete | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\peer.py:196 | execute | receiver=self._conn | scope=mark_seen | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\peer.py:202 | execute | receiver=self._conn | scope=mark_seen | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\peer.py:209 | execute | receiver=self._conn | scope=mark_error | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\peer.py:218 | execute | receiver=self._conn | scope=store_pulse | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:107 | execute | receiver=self._conn | scope=open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:135 | execute | receiver=conn | scope=add_friend | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:152 | execute | receiver=conn | scope=get_friend | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:169 | execute | receiver=conn | scope=list_friends | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:187 | execute | receiver=conn | scope=delete_friend | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:192 | execute | receiver=conn | scope=delete_friend | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:195 | execute | receiver=conn | scope=delete_friend | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:200 | execute | receiver=conn | scope=delete_friend | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:203 | execute | receiver=conn | scope=delete_friend | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:211 | execute | receiver=conn | scope=link_channel | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:218 | execute | receiver=conn | scope=link_channel | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:222 | execute | receiver=conn | scope=link_channel | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:240 | execute | receiver=conn | scope=unlink_channel | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:248 | execute | receiver=conn | scope=channels_for_friend | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:261 | execute | receiver=conn | scope=find_friend_by_channel | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:284 | execute | receiver=conn | scope=get_status_permission | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\friends\registry.py:336 | execute | receiver=conn | scope=_upsert_permission | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\harness\action_registry.py:230 | execute | receiver=executor | scope=_composite_open_new_tab | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\action_registry.py:266 | execute | receiver=executor | scope=_composite_run_terminal_command | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\action_registry.py:272 | execute | receiver=executor | scope=_composite_run_terminal_command | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop.py:3195 | execute | receiver=executor | scope=_dispatch_raw_click | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop.py:3531 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop.py:3546 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop.py:3593 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop.py:3615 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop.py:3669 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop.py:3700 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop.py:3739 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop.py:3769 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop_june13.py:1711 | execute | receiver=executor | scope=_dispatch_raw_click | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop_june13.py:1884 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop_june13.py:1910 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop_june13.py:1932 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop_june13.py:1976 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop_june13.py:1999 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop_stable.py:2777 | execute | receiver=executor | scope=_dispatch_raw_click | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop_stable.py:3100 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop_stable.py:3115 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop_stable.py:3141 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop_stable.py:3163 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop_stable.py:3207 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\harness\screenshot_only_loop_stable.py:3254 | execute | receiver=executor | scope=_execute_action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\live\native.py:303 | execute | receiver=self._tools | scope=_call | VIKI-near=NO | POSSIBLE TOOL PATH; inspect
+jarvis\live\session.py:517 | execute | receiver=self._tools | scope=_run_calls | VIKI-near=NO | POSSIBLE TOOL PATH; inspect
+jarvis\live\state.py:54 | execute | receiver=self._db | scope=claim | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\live\state.py:71 | execute | receiver=self._db | scope=claim | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\live\state.py:79 | execute | receiver=self._db | scope=finish | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\live\state.py:88 | execute | receiver=self._db | scope=append | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\live\state.py:104 | execute | receiver=self._db | scope=usage | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\live\state.py:117 | execute | receiver=self._db | scope=backend_usage | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\live\state.py:124 | execute | receiver=self._db | scope=transcript | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\live\state.py:135 | execute | receiver=self._db | scope=recovery_state | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\live\tools.py:222 | execute_confirmed | receiver=self.gateway | scope=_execute | VIKI-near=NO | HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+jarvis\live\tools.py:224 | execute_confirmed | receiver=self.gateway | scope=_execute | VIKI-near=NO | HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+jarvis\live\tools.py:252 | execute | receiver=self.gateway | scope=_execute | VIKI-near=NO | HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+jarvis\live\tools.py:265 | execute | receiver=self.gateway | scope=_execute | VIKI-near=NO | HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+jarvis\mcp\jarvis_tools_server.py:264 | execute | receiver=gateway | scope=_call_tool | VIKI-near=NO | HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+jarvis\memory\migration_runner.py:93 | execute | receiver=conn | scope=run_migrations_sync | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\migration_runner.py:120 | execute | receiver=conn | scope=run_migrations_sync | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\migration_runner.py:134 | execute | receiver=conn | scope=run_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\migration_runner.py:158 | execute | receiver=conn | scope=run_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\recall.py:128 | execute | receiver=conn | scope=record_message | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\recall.py:175 | execute | receiver=conn | scope=search_messages | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\recall.py:201 | execute | receiver=conn | scope=recent_messages | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\recall.py:209 | execute | receiver=conn | scope=prune_older_than | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\recall.py:223 | execute | receiver=conn | scope=put | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\recall.py:236 | execute | receiver=conn | scope=get | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\recall.py:261 | execute | receiver=conn | scope=search | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\recall.py:275 | execute | receiver=conn | scope=forget | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\recall.py:302 | execute | receiver=conn | scope=record_frame | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\recall.py:334 | execute | receiver=conn | scope=record_episode | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\recall.py:367 | execute | receiver=conn | scope=recent_episodes | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\recall.py:406 | execute | receiver=conn | scope=search_episodes | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\fts_index.py:160 | execute | receiver=conn | scope=rebuild_index | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\fts_index.py:214 | execute | receiver=conn | scope=remove_page | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\fts_index.py:228 | execute | receiver=conn | scope=read_index_metadata | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\fts_index.py:286 | execute | receiver=conn | scope=_verify_fts5 | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\fts_index.py:313 | execute | receiver=conn | scope=_record_index_metadata | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\fts_index.py:433 | execute | receiver=conn | scope=_upsert_one | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\fts_index.py:434 | execute | receiver=conn | scope=_upsert_one | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\health.py:167 | execute | receiver=conn | scope=inspect_index_health | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:159 | execute | receiver=conn | scope=_connection | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:160 | execute | receiver=conn | scope=_connection | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:174 | execute | receiver=conn | scope=_connection | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:179 | execute | receiver=conn | scope=_connection | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:275 | execute | receiver=conn | scope=commit_capture_candidates | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:309 | execute | receiver=conn | scope=_insert_candidates | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:323 | execute | receiver=conn | scope=_insert_candidates | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:331 | execute | receiver=conn | scope=_insert_candidates | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:342 | execute | receiver=conn | scope=_insert_candidates | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:348 | execute | receiver=conn | scope=_insert_candidates | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:396 | execute | receiver=conn | scope=pending | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:403 | execute | receiver=conn | scope=pending | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:462 | execute | receiver=conn | scope=claim_capture | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:531 | execute | receiver=conn | scope=finish_capture | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:560 | execute | receiver=conn | scope=capture_status | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:585 | execute | receiver=conn | scope=capture_summary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:650 | execute | receiver=conn | scope=capture_decision_summary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:704 | execute | receiver=conn | scope=backlog_count | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:717 | execute | receiver=conn | scope=oldest_pending_ms | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\journal.py:729 | execute | receiver=conn | scope=seen_turn | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\search.py:187 | execute | receiver=conn | scope=warm_up | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\memory\wiki\search.py:248 | execute | receiver=conn | scope=_run_query | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:48 | execute | receiver=conn | scope=open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:49 | execute | receiver=conn | scope=open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:50 | execute | receiver=conn | scope=open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:51 | execute | receiver=conn | scope=open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:66 | execute | receiver=self.conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:72 | execute | receiver=self.conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:77 | execute | receiver=self.conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:82 | execute | receiver=self.conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:115 | execute | receiver=self.conn | scope=append_and_publish | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:149 | execute | receiver=self.conn | scope=events_since | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:165 | execute | receiver=self.conn | scope=events_for_mission | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:199 | execute | receiver=self.conn | scope=upsert_mission | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:232 | execute | receiver=self.conn | scope=get_mission_view | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:256 | execute | receiver=self.conn | scope=advance_mission_iteration | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:290 | execute | receiver=self.conn | scope=list_missions | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:312 | execute | receiver=self.conn | scope=list_non_terminal_missions | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:340 | execute | receiver=self.conn | scope=find_child_missions | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:362 | execute | receiver=self.conn | scope=get_mission_state | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:378 | execute | receiver=self.conn | scope=touch_heartbeat | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:385 | execute | receiver=self.conn | scope=get_heartbeat | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\event_store.py:394 | execute | receiver=self.conn | scope=wal_checkpoint | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\manager.py:223 | execute | receiver=self._store.conn | scope=_get_prompt | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\workers\api_agent_worker.py:524 | execute | receiver=broker_binding | scope=_spawn_bound | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\missions\workers\worker_tool_broker.py:380 | execute | receiver=self.gateway | scope=execute | VIKI-near=NO | HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+jarvis\missions\workers\worker_tool_broker.py:511 | execute | receiver=self._scope | scope=execute | VIKI-near=NO | HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+jarvis\missions\workers\worker_tool_broker.py:629 | execute | receiver=scope | scope=do_POST | VIKI-near=NO | HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+jarvis\plugins\tool\computer_use_tool.py:221 | execute | receiver=self._dispatch | scope=execute | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\plugins\tool\computer_use_tool.py:277 | execute | receiver=self._dispatch | scope=_run_background | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\plugins\tool\dispatch_to_admin.py:104 | execute | receiver=client | scope=execute | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\plugins\tool\message_agent.py:36 | execute | receiver=MessageAgentTool(runtime, runtime.lead_id) | scope=execute | VIKI-near=NO | POSSIBLE TOOL PATH; inspect
+jarvis\realtime\session.py:12285 | execute | receiver=gateway | scope=_ground_public_fact | VIKI-near=NO | HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+jarvis\realtime\tools.py:931 | execute | receiver=self._gateway | scope=_execute_tool | VIKI-near=NO | HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+jarvis\realtime\tools.py:946 | execute | receiver=self._executor | scope=_execute_tool | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\realtime\tools.py:960 | execute_confirmed | receiver=self._gateway | scope=_execute_confirmed | VIKI-near=NO | HIGH-SIGNAL: gateway/scope execute path; inspect implementation and VIKI binding
+jarvis\realtime\tools.py:969 | execute_confirmed | receiver=self._executor | scope=_execute_confirmed | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\safety\tool_executor.py:513 | execute | receiver=tool | scope=execute | VIKI-near=NO | HIGH-SIGNAL: direct Tool.execute path; inspect for ToolExecutor bypass
+jarvis\safety\tool_executor.py:576 | execute | receiver=tool | scope=execute_confirmed | VIKI-near=NO | HIGH-SIGNAL: direct Tool.execute path; inspect for ToolExecutor bypass
+jarvis\sessions\store.py:67 | execute | receiver=conn | scope=open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:68 | execute | receiver=conn | scope=open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:69 | execute | receiver=conn | scope=open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:70 | execute | receiver=conn | scope=open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:76 | execute | receiver=conn | scope=open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:97 | execute | receiver=self._conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:100 | execute | receiver=self._conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:111 | execute | receiver=self._conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:136 | execute | receiver=self._conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:139 | execute | receiver=self._conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:144 | execute | receiver=self._conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:149 | execute | receiver=self._conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:155 | execute | receiver=self._conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:160 | execute | receiver=self._conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:166 | execute | receiver=self._conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:178 | execute | receiver=self._conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:214 | execute | receiver=self._c | scope=upsert_session | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:239 | execute | receiver=self._c | scope=update_session_voice_mode | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:258 | execute | receiver=self._c | scope=finalize_session | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:293 | execute | receiver=self._c | scope=upsert_turn | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:330 | execute | receiver=self._c | scope=finalize_turn | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:393 | execute | receiver=self._c | scope=set_turn_polished | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:414 | execute | receiver=self._c | scope=update_turn_voice | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:433 | execute | receiver=self._c | scope=append_event | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:517 | execute | receiver=self._c | scope=list_sessions | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:565 | execute | receiver=self._c | scope=get_session | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:575 | execute | receiver=self._c | scope=get_turns | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:598 | execute | receiver=self._c | scope=get_latest_user_turn | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:613 | execute | receiver=self._c | scope=get_events | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:660 | execute | receiver=self._c | scope=get_events_for_sessions | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:678 | execute | receiver=self._c | scope=list_open_sessions | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:700 | execute | receiver=self._c | scope=prune_older_than | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:704 | execute | receiver=self._c | scope=prune_older_than | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:723 | execute | receiver=self._c | scope=prune_horizon_ms | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:739 | execute | receiver=self._c | scope=last_activity_ms | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:764 | execute | receiver=self._c | scope=repair_crash_seals | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:774 | execute | receiver=self._c | scope=repair_crash_seals | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\sessions\store.py:783 | execute | receiver=self._c | scope=wal_checkpoint | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\skills\runner.py:396 | execute | receiver=tool_obj | scope=run | VIKI-near=NO | HIGH-SIGNAL: direct Tool.execute path; inspect for ToolExecutor bypass
+jarvis\society\browser\bridge.py:247 | execute | receiver=executor | scope=action | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\society\conversation.py:51 | execute | receiver=self._db | scope=__init__ | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\conversation.py:57 | execute | receiver=self._db | scope=__init__ | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\conversation.py:74 | execute | receiver=self._db | scope=ingest | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\conversation.py:79 | execute | receiver=self._db | scope=ingest | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\conversation.py:91 | execute | receiver=self._db | scope=search | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\conversation.py:99 | execute | receiver=self._db | scope=search | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\conversation.py:117 | execute | receiver=self._db | scope=read | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\conversation.py:125 | execute | receiver=self._db | scope=checkpoint | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\conversation.py:134 | execute | receiver=self._db | scope=save_checkpoint | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\conversation.py:151 | execute | receiver=self._db | scope=queue_review | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\conversation.py:163 | execute | receiver=self._db | scope=pending_reviews | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\conversation.py:176 | execute | receiver=self._db | scope=finish_review | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\learning.py:379 | execute | receiver=tool | scope=_remember | VIKI-near=NO | HIGH-SIGNAL: direct Tool.execute path; inspect for ToolExecutor bypass
+jarvis\society\review.py:288 | execute | receiver=executor | scope=review_turn | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\society\store.py:97 | execute | receiver=conn | scope=open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:98 | execute | receiver=conn | scope=open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:99 | execute | receiver=conn | scope=open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:100 | execute | receiver=conn | scope=open | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:115 | execute | receiver=self.conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:122 | execute | receiver=self.conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:127 | execute | receiver=self.conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:133 | execute | receiver=self.conn | scope=_apply_migrations | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:151 | execute | receiver=self.conn | scope=_migrate_checkpoint_vocabulary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:165 | execute | receiver=self.conn | scope=_migrate_checkpoint_vocabulary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:168 | execute | receiver=self.conn | scope=_migrate_checkpoint_vocabulary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:170 | execute | receiver=self.conn | scope=_migrate_checkpoint_vocabulary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:171 | execute | receiver=self.conn | scope=_migrate_checkpoint_vocabulary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:172 | execute | receiver=self.conn | scope=_migrate_checkpoint_vocabulary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:180 | execute | receiver=self.conn | scope=_migrate_checkpoint_vocabulary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:181 | execute | receiver=self.conn | scope=_migrate_checkpoint_vocabulary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:182 | execute | receiver=self.conn | scope=_migrate_checkpoint_vocabulary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:183 | execute | receiver=self.conn | scope=_migrate_checkpoint_vocabulary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:186 | execute | receiver=self.conn | scope=_migrate_checkpoint_vocabulary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:188 | execute | receiver=self.conn | scope=_migrate_checkpoint_vocabulary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:191 | execute | receiver=self.conn | scope=_migrate_checkpoint_vocabulary | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:198 | execute | receiver=self.conn | scope=_ensure_fts | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:219 | execute | receiver=self.conn | scope=get_meta | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:225 | execute | receiver=self.conn | scope=set_meta | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:233 | execute | receiver=self.conn | scope=meta_prefix | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:253 | execute | receiver=self.conn | scope=append_and_publish | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:282 | execute | receiver=self.conn | scope=delivery_status | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:289 | execute | receiver=self.conn | scope=mark_delivery | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:295 | execute | receiver=self.conn | scope=pending_deliveries | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:305 | execute | receiver=self.conn | scope=events_since | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:316 | execute | receiver=self.conn | scope=get_event | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:328 | execute | receiver=self.conn | scope=latest_assignment_for_agent | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:339 | execute | receiver=self.conn | scope=events_for_trace | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:351 | execute | receiver=self.conn | scope=events_for_agent | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:365 | execute | receiver=self.conn | scope=inbox_for | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:375 | execute | receiver=self.conn | scope=last_seq | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:381 | execute | receiver=self.conn | scope=count_in_trace | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:389 | execute | receiver=self.conn | scope=cost_since | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:408 | execute | receiver=self.conn | scope=agent_stats | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:432 | execute | receiver=self.conn | scope=insert_agent | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:443 | execute | receiver=self.conn | scope=update_agent | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:453 | execute | receiver=self.conn | scope=get_agent_row | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:462 | execute | receiver=self.conn | scope=get_agent_row_by_name | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:475 | execute | receiver=self.conn | scope=list_agent_rows | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:485 | execute | receiver=self.conn | scope=insert_room | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:494 | execute | receiver=self.conn | scope=update_room | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:501 | execute | receiver=self.conn | scope=get_room_row | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:509 | execute | receiver=self.conn | scope=list_room_rows | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:511 | execute | receiver=self.conn | scope=list_room_rows | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:523 | execute | receiver=self.conn | scope=insert_approval | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:532 | execute | receiver=self.conn | scope=update_approval | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:542 | execute | receiver=self.conn | scope=get_approval_row | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:560 | execute | receiver=self.conn | scope=list_approval_rows | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:575 | execute | receiver=self.conn | scope=insert_quest | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:584 | execute | receiver=self.conn | scope=update_quest | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:593 | execute | receiver=self.conn | scope=get_quest_row | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:602 | execute | receiver=self.conn | scope=get_quest_row_by_trace | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:614 | execute | receiver=self.conn | scope=list_quest_rows | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:619 | execute | receiver=self.conn | scope=list_quest_rows | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:629 | execute | receiver=self.conn | scope=insert_knowledge | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:637 | execute | receiver=self.conn | scope=insert_knowledge | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:658 | execute | receiver=self.conn | scope=list_knowledge_rows | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\store.py:667 | execute | receiver=self.conn | scope=mark_knowledge_reviewed | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\surface.py:405 | execute | receiver=self._inner | scope=execute | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\society\surface.py:479 | execute | receiver=self._inner | scope=execute | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:112 | execute | receiver=conn | scope=_migrate | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:114 | execute | receiver=conn | scope=_migrate | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:174 | execute | receiver=conn | scope=_ensure_conn | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:175 | execute | receiver=conn | scope=_ensure_conn | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:176 | execute | receiver=conn | scope=_ensure_conn | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:177 | execute | receiver=conn | scope=_ensure_conn | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:205 | execute | receiver=conn | scope=list_threads | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:253 | execute | receiver=conn | scope=get_thread | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:260 | execute | receiver=conn | scope=get_thread | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:292 | execute | receiver=conn | scope=create_thread | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:297 | execute | receiver=conn | scope=create_thread | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:323 | execute | receiver=conn | scope=ensure_thread | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:358 | execute | receiver=conn | scope=add_message | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:364 | execute | receiver=conn | scope=add_message | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:370 | execute | receiver=conn | scope=add_message | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:375 | execute | receiver=conn | scope=add_message | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:394 | execute | receiver=conn | scope=delete_thread | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:410 | execute | receiver=conn | scope=prune_older_than | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\state\chat_store.py:420 | execute | receiver=conn | scope=_backdate_for_test | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\hook_inbox.py:72 | execute | receiver=self._conn | scope=_one | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\hook_inbox.py:119 | execute | receiver=self._conn | scope=accept | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\hook_inbox.py:128 | execute | receiver=self._conn | scope=accept | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\hook_inbox.py:138 | execute | receiver=self._conn | scope=pending | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\hook_inbox.py:145 | execute | receiver=self._conn | scope=mark | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\hook_inbox.py:163 | execute | receiver=self._conn | scope=recover | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\hook_inbox.py:171 | execute | receiver=self._conn | scope=recover | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\hook_inbox.py:175 | execute | receiver=self._conn | scope=recover | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\runner.py:702 | execute | receiver=self._executor | scope=_run_tool_call | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\tasks\source_store.py:23 | execute | receiver=self.connection | scope=read | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\source_store.py:30 | execute | receiver=self.connection | scope=status | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\source_store.py:39 | execute | receiver=self.connection | scope=checkpoint | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:88 | execute | receiver=self._conn | scope=init | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:89 | execute | receiver=self._conn | scope=init | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:90 | execute | receiver=self._conn | scope=init | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:100 | execute | receiver=self._conn | scope=init | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:103 | execute | receiver=self._conn | scope=init | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:171 | execute | receiver=self._require_conn() | scope=event_firings | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:181 | execute | receiver=conn | scope=_tasks_table_sql | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:193 | execute | receiver=conn | scope=_rebuild_tasks_table | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:195 | execute | receiver=conn | scope=_rebuild_tasks_table | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:196 | execute | receiver=conn | scope=_rebuild_tasks_table | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:197 | execute | receiver=conn | scope=_rebuild_tasks_table | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:203 | execute | receiver=conn | scope=_rebuild_tasks_table | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:204 | execute | receiver=conn | scope=_rebuild_tasks_table | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:205 | execute | receiver=conn | scope=_rebuild_tasks_table | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:207 | execute | receiver=conn | scope=_rebuild_tasks_table | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:210 | execute | receiver=conn | scope=_rebuild_tasks_table | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:224 | execute | receiver=conn | scope=set_next_due | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:230 | execute | receiver=self._require_conn() | scope=replace_spec | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:314 | execute | receiver=conn | scope=insert | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:381 | execute | receiver=conn | scope=update_state | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:396 | execute | receiver=conn | scope=append_step | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:403 | execute | receiver=conn | scope=append_step | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:440 | execute | receiver=conn | scope=list | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:448 | execute | receiver=conn | scope=get | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:455 | execute | receiver=conn | scope=get | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:500 | execute | receiver=conn | scope=latest_agent_results | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:515 | execute | receiver=conn | scope=get_spec | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:525 | execute | receiver=conn | scope=delete | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\tasks\store.py:542 | execute | receiver=conn | scope=cleanup_interrupted | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\ui\web\agent_chat_routes.py:119 | execute | receiver=_service(request).controls | scope=run_chat_command | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\ui\web\friends_routes.py:230 | execute | receiver=conn | scope=update_friend | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\ui\web\missions_routes.py:187 | execute | receiver=mgr.store.conn | scope=list_missions | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\ui\web\missions_routes.py:222 | execute | receiver=mgr.store.conn | scope=get_mission | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\ui\web\outputs_routes.py:284 | execute | receiver=mgr.store.conn | scope=_mission_status_lookup | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\ui\web\outputs_routes.py:332 | execute | receiver=conn | scope=_terminal_outcome_details | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\ui\web\outputs_routes.py:446 | execute | receiver=mgr.store.conn | scope=_live_continuation_map | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\ui\web\wiki_routes.py:1085 | execute | receiver=conn | scope=_run | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\ui\web\wiki_routes.py:1237 | execute | receiver=conn | scope=_persistent_state | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\ui\web\wiki_routes.py:1242 | execute | receiver=conn | scope=_persistent_state | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\ui\web\wiki_routes.py:1257 | execute | receiver=conn | scope=_persistent_state | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\ui\web\wiki_routes.py:1293 | execute | receiver=conn | scope=_persistent_state | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\runner.py:161 | execute | receiver=executor | scope=execute | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\workflows\runner.py:560 | execute | receiver=self._executor | scope=_run_tool_call | VIKI-near=NO | HIGH-SIGNAL: ToolExecutor/ToolExecutor-like receiver
+jarvis\workflows\store.py:40 | execute | receiver=self._conn | scope=init | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:41 | execute | receiver=self._conn | scope=init | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:42 | execute | receiver=self._conn | scope=init | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:78 | execute | receiver=conn | scope=upsert_workflow | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:108 | execute | receiver=conn | scope=get_workflow | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:125 | execute | receiver=conn | scope=list_workflows | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:134 | execute | receiver=conn | scope=set_enabled | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:141 | execute | receiver=conn | scope=set_next_run | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:150 | execute | receiver=conn | scope=set_last_run | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:157 | execute | receiver=conn | scope=delete_workflow | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:177 | execute | receiver=conn | scope=create_run | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:203 | execute | receiver=conn | scope=update_run_state | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:212 | execute | receiver=conn | scope=update_run_state | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:237 | execute | receiver=conn | scope=record_missed_run | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:264 | execute | receiver=conn | scope=list_runs | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:269 | execute | receiver=conn | scope=list_runs | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:280 | execute | receiver=conn | scope=get_run | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:286 | execute | receiver=conn | scope=get_run | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:309 | execute | receiver=conn | scope=start_step | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:328 | execute | receiver=conn | scope=finish_step | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable
+jarvis\workflows\store.py:344 | execute | receiver=conn | scope=cleanup_interrupted_runs | VIKI-near=NO | UNCLASSIFIED .execute; likely false-positive unless receiver is execution-capable

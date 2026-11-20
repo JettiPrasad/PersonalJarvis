@@ -1,4 +1,4 @@
-﻿"""BrainManager: Intent-Router + Smart-Fallback + Pipeline-Adapter.
+"""BrainManager: Intent-Router + Smart-Fallback + Pipeline-Adapter.
 
 Architecture:
 
@@ -2732,6 +2732,16 @@ class BrainManager:
         self._tools = tools or {}
         self._local_action_tools = dict(local_action_tools or {})
         self._tool_executor = tool_executor
+
+        # Phase 6D: opt-in production VIKI runtime. Keep the VIKI import
+        # off the normal boot path and fail closed when explicitly enabled.
+        self._viki_runtime = None
+        from os import environ as _viki_environ
+        if _viki_environ.get("JARVIS_VIKI_ENABLED", "").strip().lower() in {
+            "1", "true", "yes", "on"
+        }:
+            from viki.integration.runtime import attach_viki_runtime
+            attach_viki_runtime(self)
         # Two-turn voice/chat confirmation (forensic 2026-06-18): an ask-tier tool
         # on a conversational turn is deferred + spoken-confirmed instead of
         # blocking on a UI approval no voice user can give. Enabled by config,
@@ -3191,7 +3201,11 @@ class BrainManager:
         cfg = self._provider_cfg(name)
         if cfg is None:
             return get_tier_default_model("router", name)
-        return cfg.model or get_tier_default_model("router", name)
+        return (
+            getattr(cfg, "fast_model", None)
+            or cfg.model
+            or get_tier_default_model("router", name)
+        )
 
     def _deep_model(self, name: str) -> str | None:
         cfg = self._provider_cfg(name)
@@ -3634,6 +3648,7 @@ class BrainManager:
         max_turns: int | None = None,
         deadline_s: float | None = None,
         reasoning_effort: ReasoningEffort | None = None,
+        thinking_enabled: bool | None = None,
         delegated_voice: bool = False,
         tool_context: dict[str, Any] | None = None,
         loop_control: Any = None,
@@ -3671,6 +3686,16 @@ class BrainManager:
         ``_cu_context_lines`` reads).
         """
         tools = tools_override if tools_override is not None else self._tools
+
+        # Phase 6D: VIKI mode gets a dedicated typed capability surface.
+        # The normal BrainManager registry remains intact for internal
+        # deterministic helpers; only LLM-visible dispatch tools change.
+        viki_runtime = getattr(self, "_viki_runtime", None)
+        if viki_runtime is not None:
+            tools = viki_runtime.tools()
+            tool_context = dict(tool_context or {})
+            tool_context["_viki_brain_tool_gate"] = viki_runtime.brain_gate
+
         system_prompt = self._build_system_prompt()
         history = _TURN_HISTORY_OVERRIDE.get()
         if history is None:
@@ -3697,6 +3722,7 @@ class BrainManager:
             max_tokens=self._config.brain.max_tokens,
             deadline_s=deadline_s,
             reasoning_effort=reasoning_effort,
+            thinking_enabled=thinking_enabled,
             tool_context=tool_context,
             loop_control=loop_control,
             **kwargs,
@@ -3720,6 +3746,8 @@ class BrainManager:
         kwargs: dict[str, Any] = {}
         if override.reasoning_effort is not None:
             kwargs["reasoning_effort"] = override.reasoning_effort
+        if override.thinking_enabled is not None:
+            kwargs["thinking_enabled"] = override.thinking_enabled
         if override.tool_context:
             kwargs["tool_context"] = dict(override.tool_context)
         if override.max_turns is not None:
@@ -11623,6 +11651,31 @@ class BrainManager:
             user_text
         )
         chain = self._build_fallback_chain(decision.level)
+
+        # VIKI provider authority: when the VIKI runtime is active, the
+        # assistant brain is strictly local. External provider fallback is
+        # forbidden; failure must remain failure rather than crossing the
+        # VIKI/local boundary.
+        _viki_runtime = getattr(self, "_viki_runtime", None)
+        if _viki_runtime is not None:
+            _viki_active = str(getattr(self, "_active_name", "") or "").strip().lower()
+            if _viki_active != "ollama":
+                raise RuntimeError(
+                    "VIKI_PROVIDER_POLICY_VIOLATION: "
+                    f"active provider must be 'ollama', got {_viki_active!r}"
+                )
+            _viki_model = (
+                self._deep_model(_viki_active)
+                if decision.level == "deep"
+                else self._fast_model(_viki_active)
+            )
+            chain = [(_viki_active, _viki_model)]
+            log.info(
+                "VIKI provider lock: provider=%s model=%s; "
+                "external fallback providers removed from this turn.",
+                _viki_active,
+                _viki_model,
+            )
         if prefer_tool_model:
             # Realtime delegation runs on the Tool Model pick; hoisted BEFORE
             # the empty-chain check so an all-dead chain keeps the honest
@@ -12057,6 +12110,12 @@ class BrainManager:
                     "deadline_s": _DELEGATE_DEADLINE_S,
                     "reasoning_effort": _DELEGATE_REASONING_EFFORT,
                     "delegated_voice": True,
+                    **(
+                        {"thinking_enabled": turn_override.thinking_enabled}
+                        if turn_override is not None
+                        and turn_override.thinking_enabled is not None
+                        else {}
+                    ),
                 }
                 if prefer_tool_model
                 else self._override_dispatch_kwargs(turn_override)
@@ -12088,6 +12147,11 @@ class BrainManager:
                     text_consumer=_attempt_consumer,
                     ack_emitter=_tool_ack_emitter,
                     on_progress=on_progress,
+                    viki_task_context=(
+                        self._viki_runtime.task_context()
+                        if getattr(self, "_viki_runtime", None) is not None
+                        else None
+                    ),
                     turn_context=turn_context,
                     reply_language=self._reply_language,
                     conversation_language=self._conversation_language,
@@ -13420,6 +13484,11 @@ class BrainManager:
                 agg = await dispatcher.dispatch(
                     prompt, history=[], intent_level=intent, trace_id=trace_id,
                     turn_context=_scheduled_turn_context(turn_context, tools),
+                    viki_task_context=(
+                        self._viki_runtime.task_context()
+                        if getattr(self, "_viki_runtime", None) is not None
+                        else None
+                    ),
                 )
                 return agg.text or ""
             except Exception as exc:

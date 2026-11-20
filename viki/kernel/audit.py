@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import RLock
 from typing import Iterable
@@ -22,6 +23,7 @@ class VikiAuditEvent:
     decision: str | None = None
     reason: str | None = None
     args_digest: str | None = None
+    target: str | None = None
 
 
 class AuditIntegrityError(RuntimeError):
@@ -65,6 +67,8 @@ class VikiAuditLedger:
                     "decision": event.decision,
                     "reason": event.reason,
                     "args_digest": event.args_digest,
+                    "target": event.target,
+                    "timestamp_utc": datetime.now(timezone.utc).isoformat(),
                 },
             }
             record["event_hash"] = hashlib.sha256(_canonical(record)).hexdigest()

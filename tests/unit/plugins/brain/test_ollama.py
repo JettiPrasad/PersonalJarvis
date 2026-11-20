@@ -121,6 +121,44 @@ def test_client_timeout_fast_connect_wide_read(monkeypatch) -> None:
     assert timeout.read >= 120.0
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("thinking_enabled", [False, True])
+async def test_streaming_request_sends_native_think_parameter(
+    monkeypatch: pytest.MonkeyPatch, thinking_enabled: bool
+) -> None:
+    import jarvis.plugins.brain.ollama as ollama_module
+    from jarvis.core.protocols import BrainMessage, BrainRequest
+
+    seen: list[dict[str, Any] | None] = []
+
+    async def fake_stream_complete(*_args: Any, extra_body: Any = None, **_kwargs: Any):
+        seen.append(extra_body)
+        if False:
+            yield None
+
+    monkeypatch.setattr(ollama_module, "stream_complete", fake_stream_complete)
+    brain = OllamaBrain("qwen3:8b")
+    brain._client = object()
+
+    async def resolve_model(**_kwargs: Any) -> str:
+        return "qwen3:8b"
+
+    async def apply_options(model: str, req: BrainRequest) -> tuple[str, BrainRequest]:
+        return model, req
+
+    monkeypatch.setattr(brain, "_resolve_model", resolve_model)
+    monkeypatch.setattr(brain, "_apply_model_options", apply_options)
+    request = BrainRequest(
+        messages=(BrainMessage(role="user", content="Open YouTube"),),
+        thinking_enabled=thinking_enabled,
+    )
+
+    async for _ in brain.complete(request):
+        pass
+
+    assert seen == [{"think": thinking_enabled}]
+
+
 # ── Model discovery via native /api/tags ─────────────────────────────────
 class _FakeResponse:
     def __init__(self, payload: dict[str, Any]) -> None:

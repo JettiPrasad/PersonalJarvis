@@ -140,6 +140,7 @@ export function seedDraft(agent: SplitAgentChoice | null, folder: string): Compo
     provider: agent?.name ?? "",
     model: picks?.defaultModel ?? "",
     effort: picks?.defaultEffort ?? "",
+    thinkingEnabled: false,
     permissionMode: permission,
     // Where Plan switches back TO. A stance of "" means the CLI's own, which
     // is the right thing to return to as well.

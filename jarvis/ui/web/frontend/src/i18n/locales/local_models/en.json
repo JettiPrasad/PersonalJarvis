@@ -117,6 +117,7 @@
       "exact_hint": "Any name the server accepts works here, including tags the catalogue does not list."
     },
     "role_chat": "Chat",
+    "role_fast": "Fast chat",
     "role_tools_screen": "Tools & screen",
     "role_deep": "Deep & coding",
     "role_embedding": "Embeddings",

@@ -78,6 +78,7 @@ export interface ComposerDraft {
   provider: string;
   model: string;
   effort: string;
+  thinkingEnabled: boolean;
   permissionMode: string;
   /** The permission mode to go back to when Plan is switched off. */
   buildMode: string;
@@ -166,6 +167,7 @@ function readDraft(key: string): ComposerDraft {
     provider: "",
     model: "",
     effort: "",
+    thinkingEnabled: false,
     permissionMode: "",
     buildMode: "",
     cwd: "",
@@ -174,7 +176,7 @@ function readDraft(key: string): ComposerDraft {
     const raw = window.localStorage.getItem(key);
     if (!raw) return empty;
     const parsed = JSON.parse(raw) as Partial<ComposerDraft>;
-    return { ...empty, ...parsed };
+    return { ...empty, ...parsed, thinkingEnabled: parsed.thinkingEnabled === true };
   } catch {
     return empty;
   }
@@ -247,6 +249,7 @@ function draftFromSession(session: AgentChatSession, prev: ComposerDraft): Compo
     provider: session.provider,
     model: session.model,
     effort: session.effort,
+    thinkingEnabled: prev.thinkingEnabled,
     permissionMode: session.permission_mode,
     buildMode: plan ? prev.buildMode || prev.permissionMode : session.permission_mode,
     cwd: session.cwd,
@@ -317,6 +320,14 @@ export function createAgentChatStore(surface: AgentChatSurface) {
   }
 
   return create<AgentChatStore>((set, get) => {
+    function sessionDraft(session: AgentChatSession, prev: ComposerDraft): ComposerDraft {
+      const draft = draftFromSession(session, prev);
+      const providerLock = surface === "jarvis" ? get().catalog?.provider_lock : undefined;
+      return providerLock
+        ? { ...draft, provider: providerLock.provider, model: providerLock.model }
+        : draft;
+    }
+
     function connect(sessionId: string, afterSeq: number): void {
       if (typeof WebSocket === "undefined") return;
       closeSocket();
@@ -348,7 +359,7 @@ export function createAgentChatStore(surface: AgentChatSurface) {
           set({
             activeSession: frame.session,
             timeline: { ...tl, sessionPatch: null },
-            draft: draftFromSession(frame.session, prev.draft),
+            draft: sessionDraft(frame.session, prev.draft),
           });
           writeDraft(DRAFT_KEY, get().draft);
           return;
@@ -439,20 +450,34 @@ export function createAgentChatStore(surface: AgentChatSurface) {
           const st = get();
           const options = st.providerOptions();
           let draft = st.draft;
+          const providerLock = catalog.provider_lock;
+          if (surface === "jarvis" && providerLock) {
+            const pick = options.find((o) => o.id === providerLock.provider);
+            draft = {
+              ...draft,
+              provider: providerLock.provider,
+              model: providerLock.model,
+              effort: pick?.default_effort ?? "",
+              permissionMode: pick?.default_permission_mode ?? draft.permissionMode,
+              buildMode: pick?.default_permission_mode ?? draft.buildMode,
+              cwd: draft.cwd || catalog.default_cwd,
+            };
+          }
           const known = options.find((o) => o.id === draft.provider);
-          if (!known) {
+          if (!providerLock && !known) {
             const pick = options.find((o) => o.active && o.connected) ?? options.find((o) => o.connected) ?? options[0];
             if (pick) {
               draft = {
                 provider: pick.id,
                 model: pick.default_model,
                 effort: pick.default_effort,
+                thinkingEnabled: draft.thinkingEnabled,
                 permissionMode: pick.default_permission_mode,
                 buildMode: pick.default_permission_mode,
                 cwd: draft.cwd || catalog.default_cwd,
               };
             }
-          } else {
+          } else if (!providerLock && known) {
             draft = {
               ...draft,
               effort: onLadder(draft.effort, known.effort_levels, known.default_effort),
@@ -533,23 +558,27 @@ export function createAgentChatStore(surface: AgentChatSurface) {
 
       setDraft: async (patch) => {
         const st = get();
-        let draft: ComposerDraft = { ...st.draft, ...patch };
+        const providerLock = st.catalog?.provider_lock;
+        const effectivePatch = providerLock && (patch.provider !== undefined || patch.model !== undefined)
+          ? { ...patch, provider: providerLock.provider, model: providerLock.model }
+          : patch;
+        let draft: ComposerDraft = { ...st.draft, ...effectivePatch };
         // A provider change re-seats model / effort / permission on the new
         // provider's defaults unless the caller set them explicitly.
-        if (patch.provider && patch.provider !== st.draft.provider) {
-          const p = st.providerById(patch.provider);
+        if (effectivePatch.provider && effectivePatch.provider !== st.draft.provider) {
+          const p = st.providerById(effectivePatch.provider);
           if (p) {
             draft = {
               ...draft,
-              model: patch.model ?? p.default_model,
-              effort: patch.effort ?? p.default_effort,
-              permissionMode: patch.permissionMode ?? p.default_permission_mode,
-              buildMode: patch.permissionMode ?? p.default_permission_mode,
+              model: effectivePatch.model ?? p.default_model,
+              effort: effectivePatch.effort ?? p.default_effort,
+              permissionMode: effectivePatch.permissionMode ?? p.default_permission_mode,
+              buildMode: effectivePatch.permissionMode ?? p.default_permission_mode,
             };
           }
-          void get().loadModels(patch.provider);
-        } else if (patch.permissionMode && patch.permissionMode !== "plan") {
-          draft = { ...draft, buildMode: patch.permissionMode };
+          void get().loadModels(effectivePatch.provider);
+        } else if (effectivePatch.permissionMode && effectivePatch.permissionMode !== "plan") {
+          draft = { ...draft, buildMode: effectivePatch.permissionMode };
         }
         set({ draft });
         writeDraft(DRAFT_KEY, draft);
@@ -557,13 +586,13 @@ export function createAgentChatStore(surface: AgentChatSurface) {
         const sid = st.activeSessionId;
         if (sid) {
           const body: PatchSessionInput = {};
-          if (patch.provider !== undefined) body.provider = draft.provider;
-          if (patch.provider !== undefined || patch.model !== undefined) body.model = draft.model;
-          if (patch.provider !== undefined || patch.effort !== undefined) body.effort = draft.effort;
-          if (patch.provider !== undefined || patch.permissionMode !== undefined) {
+          if (effectivePatch.provider !== undefined) body.provider = draft.provider;
+          if (effectivePatch.provider !== undefined || effectivePatch.model !== undefined) body.model = draft.model;
+          if (effectivePatch.provider !== undefined || effectivePatch.effort !== undefined) body.effort = draft.effort;
+          if (effectivePatch.provider !== undefined || effectivePatch.permissionMode !== undefined) {
             body.permission_mode = draft.permissionMode;
           }
-          if (patch.cwd !== undefined) body.cwd = draft.cwd;
+          if (effectivePatch.cwd !== undefined) body.cwd = draft.cwd;
           try {
             const session = await patchAgentChatSession(sid, body);
             set((s) => ({
@@ -654,7 +683,13 @@ export function createAgentChatStore(surface: AgentChatSurface) {
             });
             connect(sid, 0);
           }
-          await sendAgentChatMessage(sid, content, attachments, toolChoices);
+          await sendAgentChatMessage(
+            sid,
+            content,
+            attachments,
+            toolChoices,
+            st.draft.provider === "ollama" && st.draft.thinkingEnabled,
+          );
           if (get().activeSessionId === sid) void get().loadSessions();
         } catch (err) {
           if (get().activeSessionId === sid) set({ lastError: errorText(err) });
@@ -693,7 +728,7 @@ export function createAgentChatStore(surface: AgentChatSurface) {
         if (tl.sessionPatch && st.activeSession) {
           const session = { ...st.activeSession, ...tl.sessionPatch } as AgentChatSession;
           patch.activeSession = session;
-          patch.draft = draftFromSession(session, st.draft);
+          patch.draft = sessionDraft(session, st.draft);
           writeDraft(DRAFT_KEY, patch.draft);
         }
         set(patch);

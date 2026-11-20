@@ -198,12 +198,18 @@ function TranscriptLine({
 export function waveformPhase(state: VoiceState, connected: boolean): WaveformPhase {
   if (!connected) return "idle";
   switch (state) {
+    case "waking":
     case "connecting":
       return "connecting";
     case "listening":
       return "listening";
+    case "transcribing":
+    case "routing":
     case "thinking":
+    case "acting":
       return "working";
+    case "confirmation_required":
+      return "listening";
     case "speaking":
       return "speaking";
     case "error":
@@ -233,6 +239,12 @@ export function hintFor({
   if (warming) return t("home.hint_warming");
   if (connecting) return t("home.hint_connecting");
   switch (voiceState) {
+    case "waking":
+    case "transcribing":
+    case "routing":
+    case "acting":
+    case "confirmation_required":
+      return t(`voice_state.${voiceState}`);
     case "listening":
       return t("home.hint_listening");
     case "thinking":

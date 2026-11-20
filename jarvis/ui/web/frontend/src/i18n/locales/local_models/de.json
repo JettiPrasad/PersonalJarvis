@@ -117,6 +117,7 @@
       "exact_hint": "Jeder Name, den der Server annimmt, funktioniert hier – auch Tags, die der Katalog nicht zeigt."
     },
     "role_chat": "Chat",
+    "role_fast": "Schneller Chat",
     "role_tools_screen": "Werkzeuge & Bildschirm",
     "role_deep": "Tiefe Arbeit & Code",
     "role_embedding": "Einbettungen",

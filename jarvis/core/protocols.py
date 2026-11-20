@@ -154,6 +154,9 @@ class BrainRequest:
     # person picks the level by hand; a provider that does not know a level
     # treats it like the nearest one it does (see jarvis.agent_chat.effort).
     reasoning_effort: ReasoningEffort | None = None
+    # Native reasoning switch for providers that expose a boolean knob, e.g.
+    # Ollama's `think` request parameter. None leaves provider defaults intact.
+    thinking_enabled: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -122,10 +122,12 @@ def writes(monkeypatch: pytest.MonkeyPatch) -> list[tuple]:
     return calls
 
 
-def test_the_four_writable_roles_come_first_in_order() -> None:
-    assert ollama_roles.WRITABLE_ROLE_IDS == ("chat", "voice", "tools_screen", "deep")
-    assert [r.id for r in ollama_roles.ROLES][4:] == ["ack", "polish"]
-    assert all(r.advanced and not r.writable for r in ollama_roles.ROLES[4:])
+def test_the_five_writable_roles_come_first_in_order() -> None:
+    assert ollama_roles.WRITABLE_ROLE_IDS == (
+        "chat", "fast", "voice", "tools_screen", "deep"
+    )
+    assert [r.id for r in ollama_roles.ROLES][5:] == ["ack", "polish"]
+    assert all(r.advanced and not r.writable for r in ollama_roles.ROLES[5:])
     # Voice is its own slot, never a mirror of the chat pick.
     voice = ollama_roles.role_spec("voice")
     assert voice.writable and not voice.advanced
@@ -136,10 +138,12 @@ def test_current_pick_reads_every_slot() -> None:
     cfg = _cfg()
     cfg.brain.providers["ollama"].cu_model = "legacy:1b"
     assert ollama_roles.current_pick(cfg, "chat") == ("qwen3.5:4b", "")
+    assert ollama_roles.current_pick(cfg, "fast") == ("", "")
     # Canonical tool_model wins; the legacy cu_model is the fallback.
     assert ollama_roles.current_pick(cfg, "tools_screen") == ("legacy:1b", "")
     cfg.brain.providers["ollama"].tool_model = "qwen3.5:4b"
     assert ollama_roles.current_pick(cfg, "tools_screen") == ("qwen3.5:4b", "")
+    assert ollama_roles.current_pick(cfg, "fast") == ("", "")
     assert ollama_roles.current_pick(cfg, "deep") == ("gemma4:12b-it-qat", "")
     # The voice brain is the launch command's model, alias folded to the base tag.
     assert ollama_roles.current_pick(cfg, "voice") == ("qwen3.5:4b", "")
@@ -294,6 +298,7 @@ async def test_list_roles_survives_a_failing_shortlist(fake, monkeypatch) -> Non
 def test_set_role_writes_through_the_provider_card_writers(writes) -> None:
     cfg = _cfg()
     out = ollama_roles.set_role("chat", "gemma4:12b-it-qat", cfg=cfg)
+    ollama_roles.set_role("fast", "qwen3:1.7b", cfg=cfg)
     ollama_roles.set_role("tools_screen", "qwen3.5:4b", cfg=cfg)
     ollama_roles.set_role("deep", "", cfg=cfg)
     assert out == {
@@ -304,11 +309,13 @@ def test_set_role_writes_through_the_provider_card_writers(writes) -> None:
     }
     assert writes == [
         ("brain", "ollama", {"model": "gemma4:12b-it-qat"}),
+        ("brain", "ollama", {"fast_model": "qwen3:1.7b"}),
         ("brain", "ollama", {"tool_model": "qwen3.5:4b", "cu_model": "qwen3.5:4b"}),
         ("brain", "ollama", {"deep_model": ""}),
     ]
     provider = cfg.brain.providers["ollama"]
     assert provider.model == "gemma4:12b-it-qat"
+    assert provider.fast_model == "qwen3:1.7b"
     assert provider.tool_model == "qwen3.5:4b"
     assert provider.cu_model == "qwen3.5:4b"
     assert provider.deep_model == ""

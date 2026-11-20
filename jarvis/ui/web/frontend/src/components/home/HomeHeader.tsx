@@ -36,7 +36,7 @@ export function HomeHeader() {
         ? t("voice_state.connecting")
         : t(`voice_state.${voiceState}`);
   const live =
-    connected && !warming && (voiceState === "listening" || voiceState === "thinking" || voiceState === "speaking");
+    connected && !warming && voiceState !== "idle" && voiceState !== "paused" && voiceState !== "error";
 
   return (
     <header

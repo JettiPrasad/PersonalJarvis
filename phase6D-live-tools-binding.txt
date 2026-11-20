@@ -1,0 +1,6 @@
+﻿
+jarvis\live\native.py:37:        self._tools = LiveTools(
+jarvis\live\session.py:67:        self._tools: LiveTools | None = None
+jarvis\live\session.py:189:        self._tools = LiveTools(
+
+

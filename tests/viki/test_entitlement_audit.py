@@ -8,8 +8,14 @@ import pytest
 
 from viki.kernel.audit import AuditIntegrityError, VikiAuditEvent, VikiAuditLedger
 from viki.kernel.models import (
-    CapabilityName, DataClass, Identity, Invocation, ReadFileArgs, TaskContext,
-    UserMode, Workspace,
+    CapabilityName,
+    DataClass,
+    Identity,
+    Invocation,
+    ReadFileArgs,
+    TaskContext,
+    UserMode,
+    Workspace,
 )
 from viki.kernel.policy import PolicyEngine
 from viki.kernel.registry import build_default_registry
@@ -66,3 +72,17 @@ def test_audit_ledger_round_trips_and_detects_tampering(tmp_path: Path) -> None:
 
     with pytest.raises(AuditIntegrityError):
         ledger.verify()
+
+
+def test_audit_record_has_timestamp_and_redacted_target(tmp_path: Path) -> None:
+    ledger = VikiAuditLedger(tmp_path / "audit.jsonl")
+    ledger.append(VikiAuditEvent(
+        trace_id=uuid4(),
+        capability="browser.open_url",
+        phase="execution",
+        decision="allow",
+        target='{"url":"https://example.test/path"}',
+    ))
+    record = json.loads(ledger.path.read_text(encoding="utf-8").splitlines()[0])
+    assert record["event"]["timestamp_utc"].endswith("+00:00")
+    assert "example.test/path" in record["event"]["target"]

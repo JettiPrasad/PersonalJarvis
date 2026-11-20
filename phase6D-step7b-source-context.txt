@@ -1,0 +1,686 @@
+﻿
+  jarvis\safety\tool_executor.py:252:        except Exception as exc:  # noqa: BLE001 — phrasing must not decide safety
+  jarvis\safety\tool_executor.py:253:            log.debug("approval-unavailable phrasing failed: %s", exc)
+  jarvis\safety\tool_executor.py:254:        return ToolResult(
+  jarvis\safety\tool_executor.py:255:            success=False,
+  jarvis\safety\tool_executor.py:256:            output=output,
+  jarvis\safety\tool_executor.py:257:            error=f"{APPROVAL_UNAVAILABLE_PREFIX} ({reason})",
+  jarvis\safety\tool_executor.py:258:        )
+  jarvis\safety\tool_executor.py:259:
+> jarvis\safety\tool_executor.py:260:    async def execute(
+  jarvis\safety\tool_executor.py:261:        self,
+  jarvis\safety\tool_executor.py:262:        tool: Tool,
+  jarvis\safety\tool_executor.py:263:        args: dict[str, Any],
+  jarvis\safety\tool_executor.py:264:        *,
+  jarvis\safety\tool_executor.py:265:        user_utterance: str = "",
+  jarvis\safety\tool_executor.py:266:        config_snapshot: dict[str, Any] | None = None,
+  jarvis\safety\tool_executor.py:267:        memory_read: Any | None = None,
+  jarvis\safety\tool_executor.py:268:        trace_id: UUID | None = None,
+  jarvis\safety\tool_executor.py:269:        rationale: str = "",
+  jarvis\safety\tool_executor.py:270:        cancel_token: CancelToken | None = None,
+  jarvis\safety\tool_executor.py:271:    ) -> ToolResult:
+  jarvis\safety\tool_executor.py:272:        tid = trace_id or uuid4()
+  jarvis\safety\tool_executor.py:536:    # ------------------------------------------------------------------
+  jarvis\safety\tool_executor.py:537:    # Two-turn voice/chat confirmation resume (turn N+1)
+  jarvis\safety\tool_executor.py:538:    # ------------------------------------------------------------------
+  jarvis\safety\tool_executor.py:539:
+  jarvis\safety\tool_executor.py:540:    def has_pending_voice_confirm(self, trace_id: UUID) -> bool:
+  jarvis\safety\tool_executor.py:541:        """True while an action deferred for ``trace_id`` still awaits a yes/no."""
+  jarvis\safety\tool_executor.py:542:        return trace_id in self._pending_voice
+  jarvis\safety\tool_executor.py:543:
+> jarvis\safety\tool_executor.py:544:    async def execute_confirmed(
+  jarvis\safety\tool_executor.py:545:        self,
+  jarvis\safety\tool_executor.py:546:        trace_id: UUID,
+  jarvis\safety\tool_executor.py:547:        *,
+  jarvis\safety\tool_executor.py:548:        user_utterance: str = "",
+  jarvis\safety\tool_executor.py:549:        config_snapshot: dict[str, Any] | None = None,
+  jarvis\safety\tool_executor.py:550:        memory_read: Any | None = None,
+  jarvis\safety\tool_executor.py:551:    ) -> ToolResult:
+  jarvis\safety\tool_executor.py:552:        """Run the action stashed by a prior voice-confirm deferral ("ja").
+  jarvis\safety\tool_executor.py:553:
+  jarvis\safety\tool_executor.py:554:        Single-use: the pending entry is popped first, so a repeated "ja" cannot
+  jarvis\safety\tool_executor.py:555:        double-fire the side effect. ``approved_by="user"`` records that the human
+  jarvis\safety\tool_executor.py:556:        authorized it. Publishes ``ActionExecuted`` for the audit trail, mirroring
+  jarvis\brain\manager.py:5439:        tool = (self._tools or {}).get(tool_name)
+  jarvis\brain\manager.py:5440:        if tool is None or self._tool_executor is None:
+  jarvis\brain\manager.py:5441:            log.warning(
+  jarvis\brain\manager.py:5442:                "activity pre-fetch skipped: tool=%r present=%s executor=%s",
+  jarvis\brain\manager.py:5443:                tool_name, tool is not None, self._tool_executor is not None,
+  jarvis\brain\manager.py:5444:            )
+  jarvis\brain\manager.py:5445:            return ""
+  jarvis\brain\manager.py:5446:        try:
+> jarvis\brain\manager.py:5447:            res = await self._tool_executor.execute(
+  jarvis\brain\manager.py:5448:                tool,
+  jarvis\brain\manager.py:5449:                {"query": user_text, "since_minutes": 1440},
+  jarvis\brain\manager.py:5450:                user_utterance=user_text,
+  jarvis\brain\manager.py:5451:                trace_id=trace_id,
+  jarvis\brain\manager.py:5452:            )
+  jarvis\brain\manager.py:5453:        except Exception:  # noqa: BLE001 — pre-fetch is best-effort, never fatal
+  jarvis\brain\manager.py:5454:            log.warning("activity pre-fetch raised", exc_info=True)
+  jarvis\brain\manager.py:5455:            return ""
+  jarvis\brain\manager.py:5456:        ok = bool(getattr(res, "success", False))
+  jarvis\brain\manager.py:5457:        out = str(getattr(res, "output", "") or "").strip()
+  jarvis\brain\manager.py:5458:        log.info(
+  jarvis\brain\manager.py:5459:            "activity pre-fetch result: success=%s out_len=%d err=%r",
+  jarvis\brain\manager.py:6555:                f"Dispatched deterministically from the skill system "
+  jarvis\brain\manager.py:6556:                f"(execution: mission, skill: {name})."
+  jarvis\brain\manager.py:6557:            ],
+  jarvis\brain\manager.py:6558:            "action": "",
+  jarvis\brain\manager.py:6559:            "target": "",
+  jarvis\brain\manager.py:6560:        }
+  jarvis\brain\manager.py:6561:        log.info("Mission skill dispatch: %s (%r)", name, user_text[:120])
+  jarvis\brain\manager.py:6562:        try:
+> jarvis\brain\manager.py:6563:            result = await self._tool_executor.execute(
+  jarvis\brain\manager.py:6564:                tool,
+  jarvis\brain\manager.py:6565:                args,
+  jarvis\brain\manager.py:6566:                user_utterance=user_text,
+  jarvis\brain\manager.py:6567:                trace_id=trace_id or uuid4(),
+  jarvis\brain\manager.py:6568:            )
+  jarvis\brain\manager.py:6569:        except Exception:  # noqa: BLE001
+  jarvis\brain\manager.py:6570:            log.warning("mission skill dispatch failed — inline fallback", exc_info=True)
+  jarvis\brain\manager.py:6571:            return None
+  jarvis\brain\manager.py:6572:        if not result.success:
+  jarvis\brain\manager.py:6573:            log.warning(
+  jarvis\brain\manager.py:6574:                "mission skill dispatch unsuccessful (%s) — inline fallback",
+  jarvis\brain\manager.py:6575:                result.error,
+  jarvis\brain\manager.py:7227:                "running Agentic-IDE terminal (more specific evidence)."
+  jarvis\brain\manager.py:7228:            )
+  jarvis\brain\manager.py:7229:            return None
+  jarvis\brain\manager.py:7230:        tool = self._tools.get("navigate")
+  jarvis\brain\manager.py:7231:        if tool is None or self._tool_executor is None:
+  jarvis\brain\manager.py:7232:            return None
+  jarvis\brain\manager.py:7233:        tid = trace_id or uuid4()
+  jarvis\brain\manager.py:7234:        try:
+> jarvis\brain\manager.py:7235:            await self._tool_executor.execute(
+  jarvis\brain\manager.py:7236:                tool,
+  jarvis\brain\manager.py:7237:                {"section": section},
+  jarvis\brain\manager.py:7238:                user_utterance=user_text,
+  jarvis\brain\manager.py:7239:                trace_id=tid,
+  jarvis\brain\manager.py:7240:            )
+  jarvis\brain\manager.py:7241:        except Exception:  # noqa: BLE001 — navigation must never crash the turn
+  jarvis\brain\manager.py:7242:            log.warning(
+  jarvis\brain\manager.py:7243:                "navigation fast-path failed for section %r", section, exc_info=True
+  jarvis\brain\manager.py:7244:            )
+  jarvis\brain\manager.py:7245:            return None
+  jarvis\brain\manager.py:7246:        label = section.replace("-", " ").title()
+  jarvis\brain\manager.py:7247:        is_de = bool(re.search(r"[äöüÄÖÜß]", user_text)) or bool(  # i18n-allow
+  jarvis\brain\manager.py:7291:            "de": "Ich kann die Agentenliste gerade nicht abrufen.",  # i18n-allow
+  jarvis\brain\manager.py:7292:            "en": "I cannot retrieve the agent roster right now.",
+  jarvis\brain\manager.py:7293:            "es": "No puedo consultar la lista de agentes ahora.",
+  jarvis\brain\manager.py:7294:        }.get(out_lang, "I cannot retrieve the agent roster right now.")
+  jarvis\brain\manager.py:7295:        tool = self._tools.get("society_status")
+  jarvis\brain\manager.py:7296:        if tool is None or self._tool_executor is None:
+  jarvis\brain\manager.py:7297:            return unavailable
+  jarvis\brain\manager.py:7298:        try:
+> jarvis\brain\manager.py:7299:            result = await self._tool_executor.execute(
+  jarvis\brain\manager.py:7300:                tool, {}, user_utterance=user_text,
+  jarvis\brain\manager.py:7301:                config_snapshot={"output_language": out_lang},
+  jarvis\brain\manager.py:7302:                trace_id=trace_id or uuid4(),
+  jarvis\brain\manager.py:7303:            )
+  jarvis\brain\manager.py:7304:        except Exception:  # noqa: BLE001 - preserve a truthful answer on storage failure
+  jarvis\brain\manager.py:7305:            log.warning("society inventory lookup failed", exc_info=True)
+  jarvis\brain\manager.py:7306:            return unavailable
+  jarvis\brain\manager.py:7307:        return str(result.output or unavailable)
+  jarvis\brain\manager.py:7308:
+  jarvis\brain\manager.py:7309:    async def _run_agentic_ide_fast_path(
+  jarvis\brain\manager.py:7310:        self,
+  jarvis\brain\manager.py:7311:        user_text: str,
+  jarvis\brain\manager.py:9056:            # language pin/detection that governs LLM replies never reaches it.
+  jarvis\brain\manager.py:9057:            ack_lang = self._direct_ack_language(user_text)
+  jarvis\brain\manager.py:9058:            for call in plan.tool_calls:
+  jarvis\brain\manager.py:9059:                tool = self._local_action_tools.get(call.name)
+  jarvis\brain\manager.py:9060:                if tool is None:
+  jarvis\brain\manager.py:9061:                    return None
+  jarvis\brain\manager.py:9062:                try:
+  jarvis\brain\manager.py:9063:                    result = await asyncio.wait_for(
+> jarvis\brain\manager.py:9064:                        self._tool_executor.execute(
+  jarvis\brain\manager.py:9065:                            tool,
+  jarvis\brain\manager.py:9066:                            dict(call.args),
+  jarvis\brain\manager.py:9067:                            user_utterance=user_text,
+  jarvis\brain\manager.py:9068:                            trace_id=tid,
+  jarvis\brain\manager.py:9069:                        ),
+  jarvis\brain\manager.py:9070:                        timeout=timeout_s,
+  jarvis\brain\manager.py:9071:                    )
+  jarvis\brain\manager.py:9072:                except TimeoutError:
+  jarvis\brain\manager.py:9073:                    await self._bus.publish(ActionExecuted(
+  jarvis\brain\manager.py:9074:                        trace_id=tid,
+  jarvis\brain\manager.py:9075:                        tool_name=call.name,
+  jarvis\brain\manager.py:9076:                        success=False,
+  jarvis\brain\manager.py:9340:        2026-06-15: an English CU turn ended with the German "Erledigt.").
+  jarvis\brain\manager.py:9341:        """
+  jarvis\brain\manager.py:9342:        text: str
+  jarvis\brain\manager.py:9343:        # Technical failure note for the transcript (never spoken). Stays None
+  jarvis\brain\manager.py:9344:        # on success; the failure branch fills it with the exit code + reason.
+  jarvis\brain\manager.py:9345:        diag: str | None = None
+  jarvis\brain\manager.py:9346:        try:
+  jarvis\brain\manager.py:9347:            result = await asyncio.wait_for(
+> jarvis\brain\manager.py:9348:                self._tool_executor.execute(
+  jarvis\brain\manager.py:9349:                    tool,
+  jarvis\brain\manager.py:9350:                    {
+  jarvis\brain\manager.py:9351:                        "harness": harness_name,
+  jarvis\brain\manager.py:9352:                        "prompt": prompt,
+  jarvis\brain\manager.py:9353:                        "timeout_s": timeout_s,
+  jarvis\brain\manager.py:9354:                        # Thread the turn's language to the in-harness verifier so
+  jarvis\brain\manager.py:9355:                        # its spoken `proof` matches the frame's language (live bug
+  jarvis\brain\manager.py:9356:                        # 2026-06-27: a German turn read back an English proof).
+  jarvis\brain\manager.py:9357:                        "env": {OUTPUT_LANGUAGE_ENV_KEY: lang},
+  jarvis\brain\manager.py:9358:                    },
+  jarvis\brain\manager.py:9359:                    user_utterance=user_text,
+  jarvis\brain\manager.py:9360:                    trace_id=trace_id,
+  jarvis\brain\manager.py:9737:        Never raises; ALWAYS announces (zero silent drops) — mirrors
+  jarvis\brain\manager.py:9738:        :meth:`_run_computer_use_background`. Nothing here is
+  jarvis\brain\manager.py:9739:        user-cancellable, so there is no cancel branch.
+  jarvis\brain\manager.py:9740:        """
+  jarvis\brain\manager.py:9741:        out: str
+  jarvis\brain\manager.py:9742:        diag: str | None = None
+  jarvis\brain\manager.py:9743:        try:
+  jarvis\brain\manager.py:9744:            result = await asyncio.wait_for(
+> jarvis\brain\manager.py:9745:                self._tool_executor.execute(
+  jarvis\brain\manager.py:9746:                    tool,
+  jarvis\brain\manager.py:9747:                    {"text": text, "source": "voice:wiki-command"},
+  jarvis\brain\manager.py:9748:                    user_utterance=user_text,
+  jarvis\brain\manager.py:9749:                    trace_id=trace_id,
+  jarvis\brain\manager.py:9750:                ),
+  jarvis\brain\manager.py:9751:                timeout=90.0,
+  jarvis\brain\manager.py:9752:            )
+  jarvis\brain\manager.py:9753:            if result.success:
+  jarvis\brain\manager.py:9754:                pages = ", ".join(
+  jarvis\brain\manager.py:9755:                    line.strip(" -")
+  jarvis\brain\manager.py:9756:                    for line in str(result.output or "").splitlines()
+  jarvis\brain\manager.py:9757:                    if line.strip().startswith("- ") and line.strip().endswith(".md")
+  jarvis\brain\manager.py:10098:        from jarvis.voice.echo_confirmation import classify_response
+  jarvis\brain\manager.py:10099:        from jarvis.voice.tool_confirmation import format_confirm_outcome
+  jarvis\brain\manager.py:10100:
+  jarvis\brain\manager.py:10101:        verdict = classify_response(user_text, language=pending.lang)
+  jarvis\brain\manager.py:10102:
+  jarvis\brain\manager.py:10103:        if verdict == "confirm":
+  jarvis\brain\manager.py:10104:            self._pending_voice_confirm = None
+  jarvis\brain\manager.py:10105:            try:
+> jarvis\brain\manager.py:10106:                result = await self._tool_executor.execute_confirmed(
+  jarvis\brain\manager.py:10107:                    pending.trace_id, user_utterance=user_text,
+  jarvis\brain\manager.py:10108:                )
+  jarvis\brain\manager.py:10109:            except Exception as exc:  # noqa: BLE001
+  jarvis\brain\manager.py:10110:                log.warning("voice-confirm execute failed: %s", exc)
+  jarvis\brain\manager.py:10111:                # The user just said YES to this action; hearing only "that
+  jarvis\brain\manager.py:10112:                # didn't work" leaves them nothing to correct with. The same
+  jarvis\brain\manager.py:10113:                # opaque-token gate the result branch below relies on decides
+  jarvis\brain\manager.py:10114:                # whether the exception text is speakable at all.
+  jarvis\brain\manager.py:10115:                return format_confirm_outcome(
+  jarvis\brain\manager.py:10116:                    "failed",
+  jarvis\brain\manager.py:10117:                    pending.tool_name,
+  jarvis\brain\manager.py:10118:                    language=pending.lang,
+  jarvis\brain\manager.py:10297:        # the force-spawn path too (the tool-use loop does this for brain
+  jarvis\brain\manager.py:10298:        # function-calls; this caller must do it itself or ctx.config is empty
+  jarvis\brain\manager.py:10299:        # and the language silently falls back — Runtime Output Language).
+  jarvis\brain\manager.py:10300:        out_lang = resolve_output_language(
+  jarvis\brain\manager.py:10301:            self._reply_language, "unknown", user_text,
+  jarvis\brain\manager.py:10302:            default=DEFAULT_LOCALE,
+  jarvis\brain\manager.py:10303:            conversation_language=self._conversation_language,
+  jarvis\brain\manager.py:10304:        )
+> jarvis\brain\manager.py:10305:        result = await self._tool_executor.execute(
+  jarvis\brain\manager.py:10306:            tool,
+  jarvis\brain\manager.py:10307:            args,
+  jarvis\brain\manager.py:10308:            user_utterance=user_text,
+  jarvis\brain\manager.py:10309:            config_snapshot={"output_language": out_lang},
+  jarvis\brain\manager.py:10310:            trace_id=tid,
+  jarvis\brain\manager.py:10311:        )
+  jarvis\brain\manager.py:10312:        if not result.success:
+  jarvis\brain\manager.py:10313:            return await self._honest_failure_readback(
+  jarvis\brain\manager.py:10314:                result,
+  jarvis\brain\manager.py:10315:                user_text=user_text,
+  jarvis\brain\manager.py:10316:                situation="The background helper the user asked for could not be started.",
+  jarvis\brain\manager.py:10317:                generic_key="spawn_failed_generic",
+  jarvis\brain\manager.py:10378:        # Same authoritative-language stamping as the force-spawn path: without
+  jarvis\brain\manager.py:10379:        # a config snapshot ctx.config is empty and spawn_worker's language
+  jarvis\brain\manager.py:10380:        # falls back instead of honoring the resolver (Runtime Output Language).
+  jarvis\brain\manager.py:10381:        out_lang = resolve_output_language(
+  jarvis\brain\manager.py:10382:            self._reply_language, "unknown", user_text,
+  jarvis\brain\manager.py:10383:            default=DEFAULT_LOCALE,
+  jarvis\brain\manager.py:10384:            conversation_language=self._conversation_language,
+  jarvis\brain\manager.py:10385:        )
+> jarvis\brain\manager.py:10386:        result = await self._tool_executor.execute(
+  jarvis\brain\manager.py:10387:            tool, args, user_utterance=user_text,
+  jarvis\brain\manager.py:10388:            config_snapshot={"output_language": out_lang},
+  jarvis\brain\manager.py:10389:            trace_id=trace_id,
+  jarvis\brain\manager.py:10390:        )
+  jarvis\brain\manager.py:10391:        if not result.success:
+  jarvis\brain\manager.py:10392:            return await self._honest_failure_readback(
+  jarvis\brain\manager.py:10393:                result,
+  jarvis\brain\manager.py:10394:                user_text=user_text,
+  jarvis\brain\manager.py:10395:                situation="The background helper the user asked for could not be started.",
+  jarvis\brain\manager.py:10396:                generic_key="spawn_failed_generic",
+  jarvis\brain\manager.py:10397:                reason_key="spawn_failed_reason",
+  jarvis\brain\manager.py:10398:                lang=out_lang,
+  jarvis\brain\manager.py:10436:            return None
+  jarvis\brain\manager.py:10437:        tool = allowed_tools.get(name)
+  jarvis\brain\manager.py:10438:        if tool is None:
+  jarvis\brain\manager.py:10439:            return None
+  jarvis\brain\manager.py:10440:        log.warning(
+  jarvis\brain\manager.py:10441:            "Recovered leaked %s tool-call from brain text "
+  jarvis\brain\manager.py:10442:            "(provider function-calling leak): %r", name, user_text[:160],
+  jarvis\brain\manager.py:10443:        )
+> jarvis\brain\manager.py:10444:        result = await self._tool_executor.execute(
+  jarvis\brain\manager.py:10445:            tool, inp, user_utterance=user_text, trace_id=trace_id,
+  jarvis\brain\manager.py:10446:        )
+  jarvis\brain\manager.py:10447:        if not result.success:
+  jarvis\brain\manager.py:10448:            # A failed cli_<name> call carries the real cause in stderr; speak
+  jarvis\brain\manager.py:10449:            # it instead of the bare "exit N" error token (live repro
+  jarvis\brain\manager.py:10450:            # 2026-06-17, gcloud billing budgets list -> exit 1).
+  jarvis\brain\manager.py:10451:            if name.startswith(_CLI_TOOL_PREFIX):
+  jarvis\brain\manager.py:10452:                return _safe_recovered_text(
+  jarvis\brain\manager.py:10453:                    _cli_failure_reason(
+  jarvis\brain\manager.py:10454:                        result.output,
+  jarvis\brain\manager.py:10455:                        result.error,
+  jarvis\brain\manager.py:10456:                        german=_looks_german(user_text),
+  jarvis\skills\runner.py:388:                trace_id=trace_id,
+  jarvis\skills\runner.py:389:                user_utterance=str(args.get("utterance", "")),
+  jarvis\skills\runner.py:390:                config=dict(skill.frontmatter.config),
+  jarvis\skills\runner.py:391:                memory_read=None,
+  jarvis\skills\runner.py:392:                approved_by="skill-runner:risk-gate",
+  jarvis\skills\runner.py:393:            )
+  jarvis\skills\runner.py:394:            step_start = time.monotonic()
+  jarvis\skills\runner.py:395:            try:
+> jarvis\skills\runner.py:396:                result = await tool_obj.execute(tool_args, ctx)
+  jarvis\skills\runner.py:397:                if not isinstance(result, ToolResult):
+  jarvis\skills\runner.py:398:                    result = ToolResult(success=bool(result), output=result)
+  jarvis\skills\runner.py:399:                step = {
+  jarvis\skills\runner.py:400:                    "tool": tool_name,
+  jarvis\skills\runner.py:401:                    "args": tool_args,
+  jarvis\skills\runner.py:402:                    "success": result.success,
+  jarvis\skills\runner.py:403:                    "output": result.output,
+  jarvis\skills\runner.py:404:                    "error": result.error,
+  jarvis\skills\runner.py:405:                }
+  jarvis\skills\runner.py:406:            except Exception as exc:  # noqa: BLE001
+  jarvis\skills\runner.py:407:                step = {
+  jarvis\skills\runner.py:408:                    "tool": tool_name,
+  jarvis\live\tools.py:114:                    "type": "function",
+  jarvis\live\tools.py:115:                    "name": alias,
+  jarvis\live\tools.py:116:                    "description": f"{descriptor.name}: {descriptor.description}",
+  jarvis\live\tools.py:117:                    "parameters": descriptor.input_schema,
+  jarvis\live\tools.py:118:                }
+  jarvis\live\tools.py:119:            )
+  jarvis\live\tools.py:120:        return definitions
+  jarvis\live\tools.py:121:
+> jarvis\live\tools.py:122:    async def execute(self, call_id: str, name: str, args: dict, revision: int) -> dict:
+  jarvis\live\tools.py:123:        async with self._lock:
+  jarvis\live\tools.py:124:            if not self.accepting:
+  jarvis\live\tools.py:125:                return {"success": False, "status": "voice_closed_before_execution"}
+  jarvis\live\tools.py:126:            receipt = await asyncio.to_thread(
+  jarvis\live\tools.py:127:                self.ledger.claim,
+  jarvis\live\tools.py:128:                self.session_id,
+  jarvis\live\tools.py:129:                call_id,
+  jarvis\live\tools.py:130:                name,
+  jarvis\live\tools.py:131:                args,
+  jarvis\live\tools.py:132:                revision,
+  jarvis\live\tools.py:133:            )
+  jarvis\live\tools.py:134:            if receipt is not None:
+  jarvis\live\tools.py:214:                or classify_response(self.user_text, language=self.language) != "confirm"
+  jarvis\live\tools.py:215:            ):
+  jarvis\live\tools.py:216:                return {"success": False, "error": "This action has not been explicitly approved."}
+  jarvis\live\tools.py:217:            trace, _, _, _ = self._pending.pop(approval_id)
+  jarvis\live\tools.py:218:            from jarvis.core.model_selection import ModelSelection, use_operation_model
+  jarvis\live\tools.py:219:
+  jarvis\live\tools.py:220:            if self.backend_model:
+  jarvis\live\tools.py:221:                with use_operation_model(ModelSelection("openai", self.backend_model)):
+> jarvis\live\tools.py:222:                    result = await self.gateway.execute_confirmed(trace, self._request(trace))
+  jarvis\live\tools.py:223:            else:
+> jarvis\live\tools.py:224:                result = await self.gateway.execute_confirmed(trace, self._request(trace))
+  jarvis\live\tools.py:225:            return self._result(result)
+  jarvis\live\tools.py:226:        canonical = self._names.get(name, name)
+  jarvis\live\tools.py:227:        if name == "call_tool":
+  jarvis\live\tools.py:228:            canonical = str(args.get("name", ""))
+  jarvis\live\tools.py:229:            args = json.loads(args.get("arguments_json", "{}"))
+  jarvis\live\tools.py:230:            if not isinstance(args, dict):
+  jarvis\live\tools.py:231:                return {"success": False, "error": "Tool arguments must be an object."}
+  jarvis\live\tools.py:232:        descriptor = next((d for d in self.catalog() if d.name == canonical), None)
+  jarvis\live\tools.py:233:        if descriptor is None:
+  jarvis\live\tools.py:234:            return {
+  jarvis\live\tools.py:235:                "success": False,
+  jarvis\live\tools.py:236:                "error": "Tool is no longer available. Discover the current catalog.",
+  jarvis\live\tools.py:244:                "status": "superseded",
+  jarvis\live\tools.py:245:                "error": "The request changed before execution. Re-evaluate the latest user input.",
+  jarvis\live\tools.py:246:            }
+  jarvis\live\tools.py:247:        trace = uuid4()
+  jarvis\live\tools.py:248:        from jarvis.core.model_selection import ModelSelection, use_operation_model
+  jarvis\live\tools.py:249:
+  jarvis\live\tools.py:250:        if self.backend_model:
+  jarvis\live\tools.py:251:            with use_operation_model(ModelSelection("openai", self.backend_model)):
+> jarvis\live\tools.py:252:                result = await self.gateway.execute(canonical, args, self._request(trace))
+  jarvis\live\tools.py:253:        else:
+  jarvis\live\tools.py:254:            if canonical in {
+  jarvis\live\tools.py:255:                "computer_use",
+  jarvis\live\tools.py:256:                "computer-use",
+  jarvis\live\tools.py:257:                "dispatch_to_harness",
+  jarvis\live\tools.py:258:                "dispatch-to-harness",
+  jarvis\live\tools.py:259:            }:
+  jarvis\live\tools.py:260:                return {
+  jarvis\live\tools.py:261:                    "success": False,
+  jarvis\live\tools.py:262:                    "error": "Use screen_snapshot and desktop tools directly; "
+  jarvis\live\tools.py:263:                    "this voice model owns the action loop.",
+  jarvis\live\tools.py:264:                }
+> jarvis\live\tools.py:265:            result = await self.gateway.execute(canonical, args, self._request(trace))
+  jarvis\live\tools.py:266:        if result.error == VOICE_CONFIRM_SENTINEL:
+  jarvis\live\tools.py:267:            if not self.accepting:
+  jarvis\live\tools.py:268:                await self.gateway.cancel_pending(trace)
+  jarvis\live\tools.py:269:                return {"success": False, "status": "voice_closed_before_confirmation"}
+  jarvis\live\tools.py:270:            approval_id = str(trace)
+  jarvis\live\tools.py:271:            self._pending[approval_id] = (trace, canonical, dict(args), self.revision)
+  jarvis\live\tools.py:272:            return {
+  jarvis\live\tools.py:273:                "success": False,
+  jarvis\live\tools.py:274:                "confirmation_required": True,
+  jarvis\live\tools.py:275:                "approval_id": approval_id,
+  jarvis\live\tools.py:276:                "tool": canonical,
+  jarvis\live\tools.py:277:                "arguments": args,
+  jarvis\realtime\tools.py:792:        verdict = classify_response(text, language=self._language)
+  jarvis\realtime\tools.py:793:        if verdict == "confirm":
+  jarvis\realtime\tools.py:794:            pending.confirmed = True
+  jarvis\realtime\tools.py:795:        elif verdict == "veto":
+  jarvis\realtime\tools.py:796:            await self._cancel_pending(pending.trace_id)
+  jarvis\realtime\tools.py:797:            self._vetoed_tool = pending.tool_name
+  jarvis\realtime\tools.py:798:            self._pending = None
+  jarvis\realtime\tools.py:799:
+> jarvis\realtime\tools.py:800:    async def execute(
+  jarvis\realtime\tools.py:801:        self, *, wire_name: str, arguments: dict[str, Any], trace_id: UUID | None = None,
+  jarvis\realtime\tools.py:802:    ) -> tuple[str, dict[str, Any]]:
+  jarvis\realtime\tools.py:803:        # Provider retries can overlap a slow execute_confirmed. Serialize the
+  jarvis\realtime\tools.py:804:        # check and execution so a second call cannot create another approval.
+  jarvis\realtime\tools.py:805:        async with self._execution_lock:
+  jarvis\realtime\tools.py:806:            name = self._declared_name_for_wire(wire_name)
+  jarvis\realtime\tools.py:807:            receipt = self._confirmed_receipt
+  jarvis\realtime\tools.py:808:            if receipt is not None and receipt[0] == name:
+  jarvis\realtime\tools.py:809:                if (
+  jarvis\realtime\tools.py:810:                    self._last_user_text == self._confirmed_user_text
+  jarvis\realtime\tools.py:811:                    or arguments == self._confirmed_arguments
+  jarvis\realtime\tools.py:812:                ):
+  jarvis\realtime\tools.py:923:
+  jarvis\realtime\tools.py:924:    async def _execute_tool(
+  jarvis\realtime\tools.py:925:        self,
+  jarvis\realtime\tools.py:926:        name: str,
+  jarvis\realtime\tools.py:927:        arguments: dict[str, Any],
+  jarvis\realtime\tools.py:928:        trace_id: UUID,
+  jarvis\realtime\tools.py:929:    ) -> Any:
+  jarvis\realtime\tools.py:930:        if self._gateway is not None:
+> jarvis\realtime\tools.py:931:            return await self._gateway.execute(
+  jarvis\realtime\tools.py:932:                name,
+  jarvis\realtime\tools.py:933:                arguments,
+  jarvis\realtime\tools.py:934:                SupervisorToolRequest(
+  jarvis\realtime\tools.py:935:                    trace_id=trace_id,
+  jarvis\realtime\tools.py:936:                    origin="realtime",
+  jarvis\realtime\tools.py:937:                    user_utterance=self._last_user_text,
+  jarvis\realtime\tools.py:938:                    rationale="Realtime model requested an available Jarvis tool.",
+  jarvis\realtime\tools.py:939:                    config_snapshot={
+  jarvis\realtime\tools.py:940:                        "output_language": self._language,
+  jarvis\realtime\tools.py:941:                        "voice_confirm": True,
+  jarvis\realtime\tools.py:942:                    },
+  jarvis\realtime\tools.py:943:                ),
+  jarvis\realtime\tools.py:944:            )
+  jarvis\realtime\tools.py:945:        tool = self._tools[name]
+> jarvis\realtime\tools.py:946:        return await self._executor.execute(
+  jarvis\realtime\tools.py:947:            tool,
+  jarvis\realtime\tools.py:948:            arguments,
+  jarvis\realtime\tools.py:949:            user_utterance=self._last_user_text,
+  jarvis\realtime\tools.py:950:            config_snapshot={
+  jarvis\realtime\tools.py:951:                "output_language": self._language,
+  jarvis\realtime\tools.py:952:                "voice_confirm": True,
+  jarvis\realtime\tools.py:953:            },
+  jarvis\realtime\tools.py:954:            trace_id=trace_id,
+  jarvis\realtime\tools.py:955:            rationale="Realtime model requested an available Jarvis tool.",
+  jarvis\realtime\tools.py:956:        )
+  jarvis\realtime\tools.py:957:
+  jarvis\realtime\tools.py:958:    async def _execute_confirmed(self, trace_id: UUID) -> Any:
+  jarvis\realtime\tools.py:959:        if self._gateway is not None:
+> jarvis\realtime\tools.py:960:            return await self._gateway.execute_confirmed(
+  jarvis\realtime\tools.py:961:                trace_id,
+  jarvis\realtime\tools.py:962:                SupervisorToolRequest(
+  jarvis\realtime\tools.py:963:                    trace_id=trace_id,
+  jarvis\realtime\tools.py:964:                    origin="realtime",
+  jarvis\realtime\tools.py:965:                    user_utterance=self._last_user_text,
+  jarvis\realtime\tools.py:966:                    config_snapshot={"output_language": self._language},
+  jarvis\realtime\tools.py:967:                ),
+  jarvis\realtime\tools.py:968:            )
+> jarvis\realtime\tools.py:969:        return await self._executor.execute_confirmed(
+  jarvis\realtime\tools.py:970:            trace_id,
+  jarvis\realtime\tools.py:971:            user_utterance=self._last_user_text,
+  jarvis\realtime\tools.py:972:            config_snapshot={"output_language": self._language},
+  jarvis\realtime\tools.py:973:        )
+  jarvis\realtime\tools.py:974:
+  jarvis\realtime\tools.py:975:    async def _cancel_pending(self, trace_id: UUID) -> bool:
+  jarvis\realtime\tools.py:976:        if self._gateway is not None:
+  jarvis\realtime\tools.py:977:            return await self._gateway.cancel_pending(trace_id)
+  jarvis\realtime\tools.py:978:        return bool(await self._executor.cancel_pending(trace_id))
+  jarvis\realtime\tools.py:979:
+  jarvis\realtime\tools.py:980:    def _declared_name_for_wire(self, wire_name: str) -> str:
+  jarvis\realtime\tools.py:981:        """Map a provider function-call name onto a catalog tool name.
+  jarvis\missions\workers\worker_tool_broker.py:332:    def _denied(error: str = "Mission tool grant has expired.") -> dict[str, Any]:
+  jarvis\missions\workers\worker_tool_broker.py:333:        return {
+  jarvis\missions\workers\worker_tool_broker.py:334:            "status": "denied",
+  jarvis\missions\workers\worker_tool_broker.py:335:            "success": False,
+  jarvis\missions\workers\worker_tool_broker.py:336:            "output": None,
+  jarvis\missions\workers\worker_tool_broker.py:337:            "error": error,
+  jarvis\missions\workers\worker_tool_broker.py:338:        }
+  jarvis\missions\workers\worker_tool_broker.py:339:
+> jarvis\missions\workers\worker_tool_broker.py:340:    async def execute(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+  jarvis\missions\workers\worker_tool_broker.py:341:        trace_id = uuid4()
+  jarvis\missions\workers\worker_tool_broker.py:342:        trace_key = str(trace_id)
+  jarvis\missions\workers\worker_tool_broker.py:343:        if not self.active:
+  jarvis\missions\workers\worker_tool_broker.py:344:            self._start_call(trace_key, name)
+  jarvis\missions\workers\worker_tool_broker.py:345:            self._finish_call(trace_key, name, "denied", "grant expired")
+  jarvis\missions\workers\worker_tool_broker.py:346:            return {**self._denied(), "trace_id": trace_key}
+  jarvis\missions\workers\worker_tool_broker.py:347:        granted_names = {descriptor.name for descriptor in self._descriptors()}
+  jarvis\missions\workers\worker_tool_broker.py:348:        if name not in granted_names or not worker_tool_name_allowed(name):
+  jarvis\missions\workers\worker_tool_broker.py:349:            self._start_call(trace_key, name)
+  jarvis\missions\workers\worker_tool_broker.py:350:            self._finish_call(trace_key, name, "denied", "tool not granted")
+  jarvis\missions\workers\worker_tool_broker.py:351:            return {
+  jarvis\missions\workers\worker_tool_broker.py:352:                **self._denied("Tool is not granted to this mission."),
+  jarvis\missions\workers\worker_tool_broker.py:372:                return {**self._denied(), "trace_id": trace_key}
+  jarvis\missions\workers\worker_tool_broker.py:373:            self._active_tasks.add(task)
+  jarvis\missions\workers\worker_tool_broker.py:374:            self._calls[trace_key] = WorkerToolCallOutcome(
+  jarvis\missions\workers\worker_tool_broker.py:375:                trace_id=trace_key,
+  jarvis\missions\workers\worker_tool_broker.py:376:                tool_name=name,
+  jarvis\missions\workers\worker_tool_broker.py:377:                status="active",
+  jarvis\missions\workers\worker_tool_broker.py:378:            )
+  jarvis\missions\workers\worker_tool_broker.py:379:        try:
+> jarvis\missions\workers\worker_tool_broker.py:380:            result = await self.gateway.execute(
+  jarvis\missions\workers\worker_tool_broker.py:381:                name,
+  jarvis\missions\workers\worker_tool_broker.py:382:                dict(arguments),
+  jarvis\missions\workers\worker_tool_broker.py:383:                SupervisorToolRequest(
+  jarvis\missions\workers\worker_tool_broker.py:384:                    trace_id=trace_id,
+  jarvis\missions\workers\worker_tool_broker.py:385:                    origin="mission_worker",
+  jarvis\missions\workers\worker_tool_broker.py:386:                    user_utterance=self.task_text,
+  jarvis\missions\workers\worker_tool_broker.py:387:                    rationale="Mission worker requested a supervisor-granted tool.",
+  jarvis\missions\workers\worker_tool_broker.py:388:                    mission_id=self.mission_id,
+  jarvis\missions\workers\worker_tool_broker.py:389:                    worker_id=self.worker_id,
+  jarvis\missions\workers\worker_tool_broker.py:390:                    config_snapshot={
+  jarvis\missions\workers\worker_tool_broker.py:391:                        "voice_confirm": False,
+  jarvis\missions\workers\worker_tool_broker.py:392:                        # A mission worker is unattended, but its approvals
+  jarvis\missions\workers\worker_tool_broker.py:499:            adapter_args = ["-m", "jarvis.missions.workers.broker_stdio"]
+  jarvis\missions\workers\worker_tool_broker.py:500:        return {
+  jarvis\missions\workers\worker_tool_broker.py:501:            BROKER_SERVER_ID: {
+  jarvis\missions\workers\worker_tool_broker.py:502:                "command": sys.executable,
+  jarvis\missions\workers\worker_tool_broker.py:503:                "args": adapter_args,
+  jarvis\missions\workers\worker_tool_broker.py:504:            }
+  jarvis\missions\workers\worker_tool_broker.py:505:        }
+  jarvis\missions\workers\worker_tool_broker.py:506:
+> jarvis\missions\workers\worker_tool_broker.py:507:    async def execute(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+  jarvis\missions\workers\worker_tool_broker.py:508:        if self._closed or not self._scope.active:
+  jarvis\missions\workers\worker_tool_broker.py:509:            self.close()
+  jarvis\missions\workers\worker_tool_broker.py:510:            return self._scope._denied()
+  jarvis\missions\workers\worker_tool_broker.py:511:        return await self._scope.execute(name, arguments)
+  jarvis\missions\workers\worker_tool_broker.py:512:
+  jarvis\missions\workers\worker_tool_broker.py:513:    def close(self) -> None:
+  jarvis\missions\workers\worker_tool_broker.py:514:        if not self._closed:
+  jarvis\missions\workers\worker_tool_broker.py:515:            self._broker.revoke(self._token)
+  jarvis\missions\workers\worker_tool_broker.py:516:            self._closed = True
+  jarvis\missions\workers\worker_tool_broker.py:517:
+  jarvis\missions\workers\worker_tool_broker.py:518:    async def aclose(self) -> None:
+  jarvis\missions\workers\worker_tool_broker.py:519:        self.close()
+  jarvis\missions\workers\worker_tool_broker.py:539:        return WorkerToolExecutionSummary()
+  jarvis\missions\workers\worker_tool_broker.py:540:
+  jarvis\missions\workers\worker_tool_broker.py:541:    def apply_environment(self, env: dict[str, str]) -> dict[str, str]:
+  jarvis\missions\workers\worker_tool_broker.py:542:        return dict(env)
+  jarvis\missions\workers\worker_tool_broker.py:543:
+  jarvis\missions\workers\worker_tool_broker.py:544:    def mcp_server_config(self) -> dict[str, dict[str, Any]]:
+  jarvis\missions\workers\worker_tool_broker.py:545:        return {}
+  jarvis\missions\workers\worker_tool_broker.py:546:
+> jarvis\missions\workers\worker_tool_broker.py:547:    async def execute(self, _name: str, _arguments: dict[str, Any]) -> dict[str, Any]:
+  jarvis\missions\workers\worker_tool_broker.py:548:        return {
+  jarvis\missions\workers\worker_tool_broker.py:549:            "status": "denied",
+  jarvis\missions\workers\worker_tool_broker.py:550:            "success": False,
+  jarvis\missions\workers\worker_tool_broker.py:551:            "output": None,
+  jarvis\missions\workers\worker_tool_broker.py:552:            "error": "No supervisor tools are granted to this mission.",
+  jarvis\missions\workers\worker_tool_broker.py:553:        }
+  jarvis\missions\workers\worker_tool_broker.py:554:
+  jarvis\missions\workers\worker_tool_broker.py:555:    def close(self) -> None:
+  jarvis\missions\workers\worker_tool_broker.py:556:        return
+  jarvis\missions\workers\worker_tool_broker.py:557:
+  jarvis\missions\workers\worker_tool_broker.py:558:    async def aclose(self) -> None:
+  jarvis\missions\workers\worker_tool_broker.py:559:        return
+  jarvis\tasks\runner.py:71:
+  jarvis\tasks\runner.py:72:
+  jarvis\tasks\runner.py:73:class _ToolRegistryLike(Protocol):
+  jarvis\tasks\runner.py:74:    def __contains__(self, name: str) -> bool: ...
+  jarvis\tasks\runner.py:75:    def __getitem__(self, name: str) -> Any: ...
+  jarvis\tasks\runner.py:76:
+  jarvis\tasks\runner.py:77:
+  jarvis\tasks\runner.py:78:class _ToolExecutorLike(Protocol):
+> jarvis\tasks\runner.py:79:    async def execute(self, tool: Any, args: dict[str, Any], **kwargs: Any) -> Any: ...
+  jarvis\tasks\runner.py:80:
+  jarvis\tasks\runner.py:81:
+  jarvis\tasks\runner.py:82:class _AgentBrainLike(Protocol):
+  jarvis\tasks\runner.py:83:    """Runs a single agentic brain turn for an ``agent`` task.
+  jarvis\tasks\runner.py:84:
+  jarvis\tasks\runner.py:85:    ``allowed_tools`` is the per-task tool allowlist (the toggled plugins);
+  jarvis\tasks\runner.py:86:    the implementation is responsible for restricting the turn to those and
+  jarvis\tasks\runner.py:87:    for honouring each grant's scope when pre-authorizing ask-tier actions.
+  jarvis\tasks\runner.py:88:    """
+  jarvis\tasks\runner.py:89:
+  jarvis\tasks\runner.py:90:    async def run_task(
+  jarvis\tasks\runner.py:91:        self,
+  jarvis\tasks\runner.py:694:            "action",
+  jarvis\tasks\runner.py:695:            {"kind": "tool_call", "tool_name": action.tool_name, "args": action.args},
+  jarvis\tasks\runner.py:696:        )
+  jarvis\tasks\runner.py:697:        await self._bus.publish(
+  jarvis\tasks\runner.py:698:            TaskStepRecorded(task_id=task_id, seq=seq, kind="action", source_layer="tasks.runner")
+  jarvis\tasks\runner.py:699:        )
+  jarvis\tasks\runner.py:700:        self._check_cancel(cancel_token)
+  jarvis\tasks\runner.py:701:
+> jarvis\tasks\runner.py:702:        result = await self._executor.execute(
+  jarvis\tasks\runner.py:703:            tool,
+  jarvis\tasks\runner.py:704:            dict(action.args),
+  jarvis\tasks\runner.py:705:            user_utterance=f"<task:{task_id}>",
+  jarvis\tasks\runner.py:706:        )
+  jarvis\tasks\runner.py:707:        success = bool(getattr(result, "success", False))
+  jarvis\tasks\runner.py:708:        seq = await self._store.append_step(
+  jarvis\tasks\runner.py:709:            task_id,
+  jarvis\tasks\runner.py:710:            "log",
+  jarvis\tasks\runner.py:711:            {
+  jarvis\tasks\runner.py:712:                "event": "tool_result",
+  jarvis\tasks\runner.py:713:                "success": success,
+  jarvis\tasks\runner.py:714:                "error": getattr(result, "error", None),
+  jarvis\workflows\runner.py:107:    async def __call__(self, prompt: str) -> str: ...
+  jarvis\workflows\runner.py:108:
+  jarvis\workflows\runner.py:109:
+  jarvis\workflows\runner.py:110:class _HarnessManagerLike(Protocol):
+  jarvis\workflows\runner.py:111:    async def dispatch(self, name: str, task: Any) -> Any: ...
+  jarvis\workflows\runner.py:112:
+  jarvis\workflows\runner.py:113:
+  jarvis\workflows\runner.py:114:class _ToolExecutorLike(Protocol):
+> jarvis\workflows\runner.py:115:    async def execute(self, tool: Any, args: dict[str, Any], **kwargs: Any) -> Any: ...
+  jarvis\workflows\runner.py:116:
+  jarvis\workflows\runner.py:117:
+  jarvis\workflows\runner.py:118:# ----------------------------------------------------------------------
+  jarvis\workflows\runner.py:119:# Live view onto a BrainManager's tools
+  jarvis\workflows\runner.py:120:# ----------------------------------------------------------------------
+  jarvis\workflows\runner.py:121:
+  jarvis\workflows\runner.py:122:
+  jarvis\workflows\runner.py:123:class BrainToolSurface:
+  jarvis\workflows\runner.py:124:    """Live view of the brain's tool registry AND its ToolExecutor.
+  jarvis\workflows\runner.py:125:
+  jarvis\workflows\runner.py:126:    Serves both ``attach_tools`` arguments — ``attach_tools(surface, surface)``
+  jarvis\workflows\runner.py:127:    — because both sides hang off the same brain reference: ``brain._tools``
+  jarvis\workflows\runner.py:149:        return name in self._registry()
+  jarvis\workflows\runner.py:150:
+  jarvis\workflows\runner.py:151:    def __getitem__(self, name: str) -> Any:
+  jarvis\workflows\runner.py:152:        return self._registry()[name]
+  jarvis\workflows\runner.py:153:
+  jarvis\workflows\runner.py:154:    def get(self, name: str, default: Any = None) -> Any:
+  jarvis\workflows\runner.py:155:        return self._registry().get(name, default)
+  jarvis\workflows\runner.py:156:
+> jarvis\workflows\runner.py:157:    async def execute(self, tool: Any, args: dict[str, Any], **kwargs: Any) -> Any:
+  jarvis\workflows\runner.py:158:        executor = getattr(self._brain_ref(), "_tool_executor_ref", None)
+  jarvis\workflows\runner.py:159:        if executor is None:
+  jarvis\workflows\runner.py:160:            raise RuntimeError("No ToolExecutor available — the brain is still starting up")
+  jarvis\workflows\runner.py:161:        return await executor.execute(tool, args, **kwargs)
+  jarvis\workflows\runner.py:162:
+  jarvis\workflows\runner.py:163:
+  jarvis\workflows\runner.py:164:# ----------------------------------------------------------------------
+  jarvis\workflows\runner.py:165:# Runner
+  jarvis\workflows\runner.py:166:# ----------------------------------------------------------------------
+  jarvis\workflows\runner.py:167:
+  jarvis\workflows\runner.py:168:
+  jarvis\workflows\runner.py:169:class WorkflowRunner:
+  jarvis\workflows\runner.py:552:
+  jarvis\workflows\runner.py:553:        expanded_args: dict[str, Any] = {}
+  jarvis\workflows\runner.py:554:        for k, v in (step.args or {}).items():
+  jarvis\workflows\runner.py:555:            if isinstance(v, str):
+  jarvis\workflows\runner.py:556:                expanded_args[k] = _expand_template(v, outputs, input_data)
+  jarvis\workflows\runner.py:557:            else:
+  jarvis\workflows\runner.py:558:                expanded_args[k] = v
+  jarvis\workflows\runner.py:559:
+> jarvis\workflows\runner.py:560:        result = await self._executor.execute(
+  jarvis\workflows\runner.py:561:            tool,
+  jarvis\workflows\runner.py:562:            expanded_args,
+  jarvis\workflows\runner.py:563:            user_utterance=f"<workflow:{step.tool_name}>",
+  jarvis\workflows\runner.py:564:        )
+  jarvis\workflows\runner.py:565:        success = bool(getattr(result, "success", False))
+  jarvis\workflows\runner.py:566:        if not success:
+  jarvis\workflows\runner.py:567:            err = getattr(result, "error", None) or "tool call failed"
+  jarvis\workflows\runner.py:568:            raise RuntimeError(err)
+  jarvis\workflows\runner.py:569:        payload = getattr(result, "output", None)
+  jarvis\workflows\runner.py:570:        if payload is None:
+  jarvis\workflows\runner.py:571:            return "ok"
+  jarvis\workflows\runner.py:572:        if isinstance(payload, (dict, list)):
+  jarvis\society\browser\bridge.py:47:    is_action_tool = True
+  jarvis\society\browser\bridge.py:48:
+  jarvis\society\browser\bridge.py:49:    def __init__(self, apply: Any, *, read_only: bool = False) -> None:
+  jarvis\society\browser\bridge.py:50:        self._apply = apply
+  jarvis\society\browser\bridge.py:51:        if read_only:
+  jarvis\society\browser\bridge.py:52:            self.risk_tier = "safe"
+  jarvis\society\browser\bridge.py:53:            self.is_action_tool = False
+  jarvis\society\browser\bridge.py:54:
+> jarvis\society\browser\bridge.py:55:    async def execute(self, args: dict, ctx: Any) -> ToolResult:
+  jarvis\society\browser\bridge.py:56:        result = await self._apply()
+  jarvis\society\browser\bridge.py:57:        return ToolResult(
+  jarvis\society\browser\bridge.py:58:            success=not bool(result.get("error")), output=result, error=result.get("error")
+  jarvis\society\browser\bridge.py:59:        )
+  jarvis\society\browser\bridge.py:60:
+  jarvis\society\browser\bridge.py:61:
+  jarvis\society\browser\bridge.py:62:async def wait_for_browser_approval(runtime: Any, approval_id: str, session: Any) -> bool:
+  jarvis\society\browser\bridge.py:63:    """A one-shot approval belongs to this task and is cancelled with it."""
+  jarvis\society\browser\bridge.py:64:    try:
+  jarvis\society\browser\bridge.py:65:        async with asyncio.timeout(600):
+  jarvis\society\browser\bridge.py:66:            while True:
+  jarvis\society\browser\bridge.py:67:                row = await runtime.approvals.get(approval_id)
+  jarvis\society\browser\bridge.py:76:    finally:
+  jarvis\society\browser\bridge.py:77:        if session:
+  jarvis\society\browser\bridge.py:78:            session.publish({"kind": "approval_cleared", "id": approval_id})
+  jarvis\society\browser\bridge.py:79:        row = await runtime.approvals.get(approval_id)
+  jarvis\society\browser\bridge.py:80:        if row and str(row.state) == "pending":
+  jarvis\society\browser\bridge.py:81:            await runtime.approvals.resolve(approval_id, approve=False, note="Browser task ended")
+  jarvis\society\browser\bridge.py:82:
+  jarvis\society\browser\bridge.py:83:
+> jarvis\society\browser\bridge.py:84:async def execute_live(
+  jarvis\society\browser\bridge.py:85:    runtime: Any, caller: Any, jobs: Any, args: dict, ctx: Any, *, read_only: bool = False
+  jarvis\society\browser\bridge.py:86:) -> ToolResult:
+  jarvis\society\browser\bridge.py:87:    from jarvis.core.config import get_jarvis_agent_secret, override_provider_secrets
+  jarvis\society\browser\bridge.py:88:
+  jarvis\society\browser\bridge.py:89:    from ..approvals import Verdict, decide
+  jarvis\society\browser\bridge.py:90:    from .tool import _default_provider
+  jarvis\society\browser\bridge.py:91:
+  jarvis\society\browser\bridge.py:92:    live = jobs.live
+  jarvis\society\browser\bridge.py:93:    turn_trace = str(getattr(ctx, "trace_id", "") or "")
+  jarvis\society\browser\bridge.py:94:    approval_ref = str((getattr(ctx, "config", {}) or {}).get("approval_ref", ""))
+  jarvis\society\browser\bridge.py:95:    chat_session_id = (
+  jarvis\society\browser\bridge.py:96:        approval_ref.removeprefix("agent-chat:")
+
+

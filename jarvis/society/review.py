@@ -59,6 +59,7 @@ async def _ask(runtime: Any, agent: Any, prompt: str) -> dict[str, Any] | None:
     from .chat_binding import pair_for
 
     provider_name, model, _ = pair_for(runtime.config(), agent)
+    local_only = provider_name.strip().lower() == "ollama"
     secret = await asyncio.to_thread(get_jarvis_agent_secret, provider_name)
     with override_provider_secrets({provider_name: secret} if secret else {}):
 
@@ -69,21 +70,22 @@ async def _ask(runtime: Any, agent: Any, prompt: str) -> dict[str, Any] | None:
                 log.info("society: selected seat has no review provider", exc_info=True)
             # Reuse the established authoring fallback chain, but allocate a
             # separate scoped instance so native engines never share callers.
-            from .learning import default_creator_factory
+            if not local_only:
+                from .learning import default_creator_factory
 
-            creator = default_creator_factory(runtime.config)(
-                agent, runtime.skills_for(agent.agent_id)
-            )
-            if creator is not None:
-                for candidate, _ in creator._candidate_brains():
-                    try:
-                        yield getter(
-                            candidate.name,
-                            getattr(candidate, "_model", None),
-                            scope=f"society-review:{agent.agent_id}",
-                        )
-                    except Exception:
-                        log.info("society: fallback review provider unavailable", exc_info=True)
+                creator = default_creator_factory(runtime.config)(
+                    agent, runtime.skills_for(agent.agent_id)
+                )
+                if creator is not None:
+                    for candidate, _ in creator._candidate_brains():
+                        try:
+                            yield getter(
+                                candidate.name,
+                                getattr(candidate, "_model", None),
+                                scope=f"society-review:{agent.agent_id}",
+                            )
+                        except Exception:
+                            log.info("society: fallback review provider unavailable", exc_info=True)
 
         seen = set()
         providers = candidates()
@@ -214,7 +216,20 @@ async def review_turn(runtime: Any, pending: dict[str, Any]) -> bool:
         ensure_ascii=False,
     )
     reviewer = getattr(runtime, "turn_reviewer", None) or _ask
-    result = await reviewer(runtime, agent, prompt)
+    review_agent = agent
+    completed_turn = next(
+        (e for e in reversed(events) if e.get("kind") == "turn_finished"), None
+    )
+    completed_payload = (completed_turn or {}).get("payload") or {}
+    if str(completed_payload.get("provider") or "").strip().lower() == "ollama":
+        from dataclasses import replace
+
+        review_agent = replace(
+            agent,
+            provider="ollama",
+            model=str(completed_payload.get("model") or ""),
+        )
+    result = await reviewer(runtime, review_agent, prompt)
     if result is None:
         return False
     proposals = result.get("lessons") or []

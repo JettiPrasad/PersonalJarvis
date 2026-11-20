@@ -106,6 +106,17 @@ ROLES: tuple[RoleSpec, ...] = (
         pull_role="chat",
     ),
     RoleSpec(
+        id="fast",
+        label_key="local_models.role_fast",
+        config_key="brain.providers.ollama.fast_model",
+        required=("completion", "tools"),
+        recommended=("tools",),
+        pull_role="chat",
+        max_size_gb=3.0,
+        min_context_tokens=8192,
+        layout="row",
+    ),
+    RoleSpec(
         id="voice",
         label_key="local_models.role_voice",
         config_key="brain.providers.local-realtime.launch_command",
@@ -255,6 +266,8 @@ def current_pick(cfg: Any, role_id: str) -> tuple[str, str]:
     provider = _ollama_provider(cfg)
     if role_id == "chat":
         return _str(getattr(provider, "model", "")), ""
+    if role_id == "fast":
+        return _str(getattr(provider, "fast_model", "")), ""
     if role_id == "voice":
         return _voice_pick(cfg)
     if role_id == "tools_screen":
@@ -691,6 +704,10 @@ def set_role(role_id: str, model: str, *, cfg: Any = None) -> dict[str, Any]:
         receipt = config_writer.set_brain_provider_model("ollama", model=tag)
         if provider is not None:
             provider.model = tag
+    elif spec.id == "fast":
+        receipt = config_writer.set_brain_provider_model("ollama", fast_model=tag)
+        if provider is not None:
+            provider.fast_model = tag
     elif spec.id == "voice":
         if not tag:
             raise ValueError(

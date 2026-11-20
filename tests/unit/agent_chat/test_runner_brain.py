@@ -97,6 +97,7 @@ async def test_a_jarvis_turn_runs_on_the_brain_with_the_sessions_pick(
     override = kw["turn_override"]
     assert override.provider == "openai" and override.model == "gpt-x"
     assert override.reasoning_effort == "high"
+    assert override.thinking_enabled is None
     assert kw["use_history"] is False and kw["publish_response"] is False
     assert kw["allow_voice_confirm"] is False and kw["emit_tool_ack"] is False
     assert kw["source_layer"] == runner_brain.SOURCE_LAYER
@@ -116,6 +117,58 @@ async def test_a_jarvis_turn_runs_on_the_brain_with_the_sessions_pick(
     assert override.tool_context["delivery"] == "written"
     assert fake.seen_key == "k-agent", "the Agents-tab key was the turn's credential"
     assert not svc.is_running(session.session_id)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("thinking_enabled", [False, True])
+async def test_ollama_thinking_choice_reaches_turn_override_and_metadata(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    no_cli,
+    thinking_enabled: bool,
+):
+    from jarvis.core import runtime_refs
+
+    bus = EventBus()
+    fake = FakeBrainManager(bus=bus)
+    monkeypatch.setattr(runtime_refs, "get_brain_manager", lambda: None)
+    monkeypatch.setattr(runner_brain, "brain_manager", lambda: fake)
+    svc = _service(bus)
+    session = _jarvis_session(
+        svc, tmp_path, provider="ollama", model="qwen3:8b", effort=""
+    )
+    q = svc.subscribe(session.session_id)
+
+    await svc.send(
+        session.session_id,
+        "Check storage",
+        thinking_enabled=thinking_enabled,
+    )
+    events = await _drain(q, "turn_finished")
+    started = next(e for e in events if e["kind"] == "turn_started")["payload"]
+    assert started["thinking_enabled"] is thinking_enabled
+    override = fake.calls[0][1]["turn_override"]
+    assert override.provider == "ollama" and override.model == "qwen3:8b"
+    assert override.thinking_enabled is thinking_enabled
+
+
+async def test_viki_brain_turn_receives_scoped_chat_confirmation_callback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_cli
+):
+    from jarvis.core import runtime_refs
+
+    fake = FakeBrainManager()
+    fake._viki_runtime = object()
+    monkeypatch.setattr(runtime_refs, "get_brain_manager", lambda: None)
+    monkeypatch.setattr(runner_brain, "brain_manager", lambda: fake)
+    svc = _service(None)
+    session = _jarvis_session(svc, tmp_path)
+
+    await svc.send(session.session_id, "test VIKI confirmation context")
+    await svc.wait_turn(session.session_id)
+
+    override = fake.calls[0][1]["turn_override"]
+    assert callable(override.tool_context["viki_request_approval"])
 
 
 async def test_history_is_the_sessions_own_log_in_prose(

@@ -598,12 +598,18 @@ function BoardSweep() {
 function waveformPhase(state: VoiceState, connected: boolean): WaveformPhase {
   if (!connected) return "idle";
   switch (state) {
+    case "waking":
     case "connecting":
       return "connecting";
     case "listening":
       return "listening";
+    case "transcribing":
+    case "routing":
     case "thinking":
+    case "acting":
       return "working";
+    case "confirmation_required":
+      return "listening";
     case "speaking":
       return "speaking";
     case "error":

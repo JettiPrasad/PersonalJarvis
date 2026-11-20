@@ -1,0 +1,22 @@
+﻿
+jarvis\admin\ipc.py:268:            resp = await self._executor.execute(op)
+jarvis\brain\factory.py:939:    executor = ToolExecutor(
+jarvis\brain\factory.py:1615:    executor = ToolExecutor(
+jarvis\brain\launcher.py:95:        tool_executor = ToolExecutor(
+jarvis\brain\manager.py:5447:            res = await self._tool_executor.execute(
+jarvis\brain\manager.py:6563:            result = await self._tool_executor.execute(
+jarvis\brain\manager.py:7235:            await self._tool_executor.execute(
+jarvis\brain\manager.py:7299:            result = await self._tool_executor.execute(
+jarvis\brain\manager.py:9064:                        self._tool_executor.execute(
+jarvis\brain\manager.py:9348:                self._tool_executor.execute(
+jarvis\brain\manager.py:9745:                self._tool_executor.execute(
+jarvis\brain\manager.py:10305:        result = await self._tool_executor.execute(
+jarvis\brain\manager.py:10386:        result = await self._tool_executor.execute(
+jarvis\brain\manager.py:10444:        result = await self._tool_executor.execute(
+jarvis\brain\manager.py:13132:                executor = ToolExecutor(
+jarvis\brain\tool_use_loop.py:1557:                    result = await self._executor.execute(
+jarvis\realtime\tools.py:946:        return await self._executor.execute(
+jarvis\tasks\runner.py:702:        result = await self._executor.execute(
+jarvis\workflows\runner.py:560:        result = await self._executor.execute(
+
+

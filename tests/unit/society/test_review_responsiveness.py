@@ -87,3 +87,94 @@ async def test_unavailable_review_providers_finish_without_stop_iteration(monkey
     runtime = SimpleNamespace(config=lambda: None, skills_for=lambda agent_id: None)
     agent = SimpleNamespace(provider="primary", model="test", effort="low", agent_id="test")
     assert await asyncio.wait_for(_ask(runtime, agent, "Evidence"), timeout=2) is None
+
+
+@pytest.mark.asyncio
+async def test_ollama_active_brain_keeps_society_review_local_without_cloud_fallback(
+    monkeypatch,
+):
+    from jarvis.agent_chat import runner_brain
+    from jarvis.core import config
+    from jarvis.society import learning
+
+    calls = []
+    requests = []
+
+    class Provider:
+        name = "ollama"
+        _model = "qwen3:8b"
+
+        async def complete(self, request):
+            requests.append(request)
+            yield BrainDelta(content='{"memories": [], "skill": null}')
+
+    def getter(name, model, *, scope):
+        calls.append((name, model, scope))
+        if name != "ollama":
+            raise AssertionError(f"cloud provider was selected: {name}")
+        return Provider()
+
+    manager = SimpleNamespace(
+        active_provider="ollama",
+        _fast_model=lambda provider: "qwen3:8b",
+        _get_brain=getter,
+    )
+    monkeypatch.setattr(runner_brain, "brain_manager", lambda: manager)
+    monkeypatch.setattr(config, "get_jarvis_agent_secret", lambda provider: None)
+    monkeypatch.setattr(
+        config,
+        "override_provider_secrets",
+        lambda secrets: __import__("contextlib").nullcontext(),
+    )
+    monkeypatch.setattr(
+        learning,
+        "default_creator_factory",
+        lambda _cfg: lambda *_args: pytest.fail("local review must not build cloud fallbacks"),
+    )
+    runtime = SimpleNamespace(config=lambda: None, skills_for=lambda _agent_id: None)
+    agent = SimpleNamespace(provider="gemini", model="", agent_id="jarvis")
+    private_prompt = '{"user": ["VIKI_GEMINI_PATH_TEST_20261002"]}'
+
+    result = await _ask(runtime, agent, private_prompt)
+
+    assert result == {"memories": [], "skill": None}
+    assert calls == [("ollama", "qwen3:8b", "society-review:jarvis")]
+    assert requests and "VIKI_GEMINI_PATH_TEST_20261002" in requests[0].messages[0].content
+
+
+@pytest.mark.asyncio
+async def test_ollama_review_failure_does_not_fall_through_to_society_cloud_provider(
+    monkeypatch,
+):
+    from jarvis.agent_chat import runner_brain
+    from jarvis.core import config
+    from jarvis.society import learning
+
+    calls = []
+
+    def getter(name, model, *, scope):
+        calls.append((name, model, scope))
+        raise RuntimeError("Ollama unavailable")
+
+    manager = SimpleNamespace(
+        active_provider="ollama",
+        _fast_model=lambda provider: "qwen3:8b",
+        _get_brain=getter,
+    )
+    monkeypatch.setattr(runner_brain, "brain_manager", lambda: manager)
+    monkeypatch.setattr(config, "get_jarvis_agent_secret", lambda provider: None)
+    monkeypatch.setattr(
+        config,
+        "override_provider_secrets",
+        lambda secrets: __import__("contextlib").nullcontext(),
+    )
+    monkeypatch.setattr(
+        learning,
+        "default_creator_factory",
+        lambda _cfg: lambda *_args: pytest.fail("local failure must not enable cloud fallback"),
+    )
+    runtime = SimpleNamespace(config=lambda: None, skills_for=lambda _agent_id: None)
+    agent = SimpleNamespace(provider="gemini", model="", agent_id="jarvis")
+
+    assert await _ask(runtime, agent, "private user message") is None
+    assert calls == [("ollama", "qwen3:8b", "society-review:jarvis")]

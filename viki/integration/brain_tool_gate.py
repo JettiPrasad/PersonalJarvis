@@ -8,12 +8,13 @@ deterministic VIKI capability projection for the current task.
 
 from __future__ import annotations
 
+import re
+from collections.abc import Callable, Mapping
 from copy import deepcopy
 from dataclasses import replace
-from typing import Any, Callable, Mapping
+from typing import Any
 
 from jarvis.core.protocols import Brain, BrainRequest
-
 from viki.kernel.models import TaskContext
 from viki.kernel.registry import CapabilityRegistry
 
@@ -29,6 +30,34 @@ def _tool_name(declaration: Mapping[str, Any]) -> str | None:
         if isinstance(nested, str) and nested:
             return nested
     return None
+
+
+def _task_families(user_utterance: str) -> frozenset[str] | None:
+    """Narrow obvious requests by family; return None for broad/unclear work."""
+    text = " ".join(user_utterance.lower().split())
+    if not text or re.search(
+        r"\b(analy[sz]e|debug|investigate|explain|compare|plan|refactor|why|root cause)\b",
+        text,
+    ):
+        return None
+
+    families: set[str] = set()
+    if re.search(
+        r"\b(youtube|https?://|www\.|website|web page|browser|search the web)\b",
+        text,
+    ):
+        families.add("browser")
+    if re.search(r"\b(chrome|vs code|visual studio code|notepad|vlc|application|app)\b", text):
+        families.add("application")
+    if re.search(r"\b(file|files|folder|folders|workspace|document|path)\b", text):
+        families.add("filesystem")
+    if re.search(r"\b(storage|disk|system status|system health)\b", text):
+        families.add("system")
+    if re.search(r"\b(git|repository|branch|tests?|test suite)\b", text):
+        families.add("developer")
+    if re.search(r"\b(open|visit|go to)\s+[a-z0-9][a-z0-9.-]*\.[a-z]{2,}\b", text):
+        families.add("browser")
+    return frozenset(families) or None
 
 
 class VikiBrainToolGate:
@@ -63,6 +92,8 @@ class VikiBrainToolGate:
         self,
         context: TaskContext,
         tools: tuple[dict[str, Any], ...],
+        *,
+        user_utterance: str = "",
     ) -> tuple[dict[str, Any], ...]:
         """Return only well-formed, entitled tool declarations.
 
@@ -70,7 +101,15 @@ class VikiBrainToolGate:
         names are dropped after the first occurrence. Inputs are deep-copied so
         provider-side mutation cannot alter the caller's request.
         """
-        allowed = self.allowed_names(context)
+        projected = self.registry.project(context)
+        allowed = {item.name.value for item in projected}
+        families = _task_families(user_utterance)
+        if families is not None:
+            scoped = {
+                item.name.value for item in projected if item.family in families
+            }
+            if scoped:
+                allowed.intersection_update(scoped)
         seen: set[str] = set()
         filtered: list[dict[str, Any]] = []
         for raw in tools:
@@ -83,9 +122,20 @@ class VikiBrainToolGate:
             filtered.append(deepcopy(dict(raw)))
         return tuple(filtered)
 
-    def prepare(self, request: BrainRequest, context: TaskContext) -> BrainRequest:
+    def prepare(
+        self,
+        request: BrainRequest,
+        context: TaskContext,
+        *,
+        user_utterance: str = "",
+    ) -> BrainRequest:
         """Return a new immutable request carrying the VIKI-authorized surface."""
-        return replace(request, tools=self.filter_tools(context, request.tools))
+        return replace(
+            request,
+            tools=self.filter_tools(
+                context, request.tools, user_utterance=user_utterance
+            ),
+        )
 
 
 ContextFactory = Callable[[BrainRequest], TaskContext]

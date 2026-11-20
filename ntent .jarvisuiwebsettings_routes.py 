@@ -1,0 +1,31 @@
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m208[m[36m-[mclass VoiceModeBody(BaseModel):
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m209[m[36m-[m    mode: str = Field(..., min_length=1)
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m210[m[36m-[m    persist: bool = Field(default=True, description="Persist as boot default in jarvis.toml")
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m211[m[36m-[m
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m212[m[36m-[m
+[35mjarvis/ui/web/settings_routes.py[m[36m:[m[32m213[m[36m:[m[1;31mdef _realtime_provider_display[m(
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m214[m[36m-[m    cfg: object, provider_id: str | None
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m215[m[36m-[m) -> tuple[str | None, str | None, str | None]:
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m216[m[36m-[m    """Provider label plus model id/label for the resolved realtime provider.
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m217[m[36m-[m
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m218[m[36m-[m    The label comes from the provider registry; the model is the pin in
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m219[m[36m-[m    ``[brain.providers.<id>].model``, resolved to the curated catalog's default
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m220[m[36m-[m    (always FIRST in its list) when unset — the same value an idle realtime
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m221[m[36m-[m    session would actually connect with. Both are best-effort cosmetics: any
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m222[m[36m-[m    failure degrades to ``None`` rather than breaking the status endpoint.
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m223[m[36m-[m    """
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m224[m[36m-[m    if not provider_id:
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m225[m[36m-[m        return None, None, None
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m226[m[36m-[m    label: str | None = None
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m227[m[36m-[m    try:
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m228[m[36m-[m        from jarvis.ui.web.provider_spec import get_spec
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m229[m[36m-[m
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m230[m[36m-[m        spec = get_spec(provider_id)
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m231[m[36m-[m        label = getattr(spec, "label", None) or None
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m232[m[36m-[m    except Exception:  # noqa: BLE001 — label is cosmetic, never fatal
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m233[m[36m-[m        label = None
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m234[m[36m-[m    model: str | None = None
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m235[m[36m-[m    try:
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m236[m[36m-[m        providers = getattr(getattr(cfg, "brain", None), "providers", None)
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m237[m[36m-[m        pc = providers.get(provider_id) if isinstance(providers, dict) else None
+[35mjarvis/ui/web/settings_routes.py[m[36m-[m[32m238[m[36m-[m        model = (getattr(pc, "model", None) or "") if pc is not None else ""

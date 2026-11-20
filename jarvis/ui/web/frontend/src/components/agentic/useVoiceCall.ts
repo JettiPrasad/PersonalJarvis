@@ -11,6 +11,11 @@ import { useHomeStore } from "@/store/home";
  */
 export function isVoiceActive(state: VoiceState): boolean {
   return (
+    state === "waking" ||
+    state === "transcribing" ||
+    state === "routing" ||
+    state === "acting" ||
+    state === "confirmation_required" ||
     state === "listening" ||
     state === "thinking" ||
     state === "speaking" ||

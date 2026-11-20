@@ -10,8 +10,9 @@ import time
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class DataClass(StrEnum):
@@ -29,16 +30,25 @@ class UserMode(StrEnum):
 
 
 class CapabilityName(StrEnum):
+    BROWSER_OPEN_URL = "browser.open_url"
+    BROWSER_SEARCH = "browser.search"
+    APPLICATION_LAUNCH = "application.launch"
     SYSTEM_GET_STATUS = "system.get_status"
+    SYSTEM_GET_STORAGE = "system.get_storage"
     FILESYSTEM_LIST_WORKSPACE = "filesystem.list_workspace"
     FILESYSTEM_READ_FILE = "filesystem.read_file"
+    FILESYSTEM_SEARCH = "filesystem.search"
+    FILESYSTEM_STAT = "filesystem.stat"
     FILESYSTEM_WRITE_FILE = "filesystem.write_file"
+    DEVELOPER_GIT_STATUS = "developer.git_status"
     DEVELOPER_RUN_TESTS = "developer.run_tests"
 
 
 class PolicyDecision(StrEnum):
     ALLOW = "allow"
     CONFIRM = "confirm"
+    STRONG_CONFIRM = "strong_confirm"
+    BLOCK = "block"
     DENY = "deny"
 
 
@@ -57,6 +67,55 @@ class ReadFileArgs(BaseModel):
 
     path: str
     max_bytes: int = Field(default=65_536, ge=1, le=10_485_760)
+
+
+class SearchWorkspaceArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    query: str = Field(min_length=1, max_length=128)
+    path: str = ""
+
+
+class StatPathArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    path: str = Field(min_length=1, max_length=1024)
+
+
+class OpenUrlArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    url: str = Field(min_length=1, max_length=2048)
+
+    @field_validator("url")
+    @classmethod
+    def validate_url(cls, value: str) -> str:
+        parsed = urlsplit(value.strip())
+        if (
+            parsed.scheme.lower() not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or any(ord(char) < 32 for char in value)
+        ):
+            raise ValueError("URL must be an http(s) URL without credentials")
+        try:
+            parsed.port  # noqa: B018 - property access validates malformed ports
+        except ValueError as exc:
+            raise ValueError("URL contains an invalid port") from exc
+        return value.strip()
+
+
+class BrowserSearchArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    query: str = Field(min_length=1, max_length=512)
+
+
+class ApplicationLaunchArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    app_id: str = Field(pattern=r"^(chrome|vscode|notepad|vlc)$")
 
 
 class WriteFileArgs(BaseModel):

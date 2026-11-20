@@ -1,0 +1,11 @@
+﻿
+jarvis\board\profile.py:585:def make_resolver_from_brain(brain: Any) -> BrainResolverFn:
+jarvis\realtime\session.py:2617:                    tool_bridge = RealtimeToolBridge.from_supervisor_gateway(
+jarvis\realtime\session.py:2624:                    tool_bridge = RealtimeToolBridge.from_supervisor_gateway(
+jarvis\realtime\tools.py:539:    def from_supervisor_gateway(
+jarvis\realtime\tools.py:560:    def from_brain(cls, _brain: Any, *, language: str) -> RealtimeToolBridge | None:
+jarvis\realtime\tools.py:562:        return cls.from_supervisor_gateway(language=language)
+jarvis\ui\web\provider_routes.py:1210:    bus = getattr(request.app.state, "bus", None) or _bus_from_brain(request)
+jarvis\ui\web\provider_routes.py:1219:def _bus_from_brain(request: Request):
+
+

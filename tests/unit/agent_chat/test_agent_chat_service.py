@@ -223,6 +223,26 @@ def _app(tmp_path: Path) -> FastAPI:
     return app
 
 
+def test_viki_front_page_session_overrides_a_stale_cloud_pick(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from jarvis.core import runtime_refs
+
+    brain = SimpleNamespace(
+        _viki_runtime=object(),
+        active_provider="ollama",
+        _fast_model=lambda provider: "qwen3:8b",
+    )
+    monkeypatch.setattr(runtime_refs, "get_brain_manager", lambda: brain)
+    svc = AgentChatService(AgentChatStore(tmp_path / "sessions.sqlite"))
+
+    front_page = svc.create_session(provider="gemini", surface="jarvis")
+    ide = svc.create_session(provider="gemini", surface="agent")
+
+    assert (front_page.provider, front_page.model) == ("ollama", "qwen3:8b")
+    assert ide.provider == "gemini", "non-VIKI provider selection remains user-controlled"
+
+
 def test_provider_health_reports_each_row_and_caches_the_sweep(tmp_path: Path, monkeypatch):
     """The picker's live state: which connected seats actually answer.
 
@@ -490,6 +510,11 @@ def _exercise_routes(client: TestClient, tmp_path: Path) -> None:
         f"/api/agent-chat/sessions/{sid}", json={"title": "My chat", "effort": "low"}
     )
     assert patched.json()["title"] == "My chat" and patched.json()["effort"] == "low"
+    invalid_thinking = client.post(
+        f"/api/agent-chat/sessions/{sid}/messages",
+        json={"text": "hi", "thinking_enabled": "yes"},
+    )
+    assert invalid_thinking.status_code == 422
 
     with client.websocket_connect(f"/api/agent-chat/sessions/{sid}/ws") as ws:
         snap = ws.receive_json()
@@ -497,7 +522,10 @@ def _exercise_routes(client: TestClient, tmp_path: Path) -> None:
         # A session_updated event from the PATCH is already in the log.
         assert [e["kind"] for e in snap["events"]] == ["session_updated"]
 
-        sent = client.post(f"/api/agent-chat/sessions/{sid}/messages", json={"text": "hi"})
+        sent = client.post(
+            f"/api/agent-chat/sessions/{sid}/messages",
+            json={"text": "hi", "thinking_enabled": True},
+        )
         assert sent.status_code == 202, sent.text
         kinds: list[str] = []
         while True:

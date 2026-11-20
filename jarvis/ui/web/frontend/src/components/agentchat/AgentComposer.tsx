@@ -12,6 +12,7 @@ import {
   NotebookPen,
   Paperclip,
   ShieldCheck,
+  Sparkles,
   Square,
 } from "lucide-react";
 
@@ -124,6 +125,7 @@ export function AgentComposer({ autoFocus = false }: { autoFocus?: boolean }) {
   // for waits for a new chat). A disabled pill that says so is the honest
   // control; one that swallows the click was the reported bug (2026-08-27).
   const locks = useAgentChat((s) => s.locks);
+  const providerLock = useAgentChat((s) => s.catalog?.provider_lock);
   const setDraft = useAgentChat((s) => s.setDraft);
   const setPlan = useAgentChat((s) => s.setPlan);
   const send = useAgentChat((s) => s.send);
@@ -568,8 +570,8 @@ export function AgentComposer({ autoFocus = false }: { autoFocus?: boolean }) {
           fallbackLabel={catalogError ? t("agent_chat.catalog_unavailable") : t("agent_chat.pick_provider")}
           searchPlaceholder={t("agent_chat.search_providers")}
           icon={provider ? undefined : <Bot className="h-3.5 w-3.5" aria-hidden />}
-          disabled={!catalog || Boolean(locks?.provider)}
-          title={locks?.provider}
+          disabled={!catalog || Boolean(locks?.provider) || Boolean(providerLock)}
+          title={locks?.provider ?? (providerLock ? t("agent_chat.pick_provider") : undefined)}
         />
         <Pick
           testId="composer-model"
@@ -580,7 +582,7 @@ export function AgentComposer({ autoFocus = false }: { autoFocus?: boolean }) {
           fallbackLabel={draft.model || t("agent_chat.model_default")}
           searchPlaceholder={t("agent_chat.search_models")}
           icon={<Brain className="h-3.5 w-3.5" aria-hidden />}
-          disabled={!provider || Boolean(locks?.model)}
+          disabled={!provider || Boolean(locks?.model) || Boolean(providerLock)}
           title={locks?.model}
           className="max-w-[220px]"
         />
@@ -596,6 +598,25 @@ export function AgentComposer({ autoFocus = false }: { autoFocus?: boolean }) {
             disabled={Boolean(locks?.effort)}
             title={locks?.effort}
           />
+        )}
+        {provider?.id === "ollama" && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={draft.thinkingEnabled}
+            data-testid="composer-thinking"
+            onClick={() => void setDraft({ thinkingEnabled: !draft.thinkingEnabled })}
+            title={t(draft.thinkingEnabled ? "agent_chat.thinking_on_hint" : "agent_chat.thinking_off_hint")}
+            className={cn(
+              "inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors",
+              draft.thinkingEnabled
+                ? "bg-primary/15 text-primary hover:bg-primary/20"
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+            )}
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden />
+            {t(draft.thinkingEnabled ? "agent_chat.thinking_on" : "agent_chat.thinking_off")}
+          </button>
         )}
         {provider && permissionModes.length > 0 && (
           <>

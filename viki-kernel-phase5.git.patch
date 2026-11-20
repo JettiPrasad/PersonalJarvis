@@ -1,0 +1,595 @@
+diff --git a/tests/viki/test_entitlement_audit.py b/tests/viki/test_entitlement_audit.py
+new file mode 100644
+index 0000000..3db53f5
+--- /dev/null
++++ b/tests/viki/test_entitlement_audit.py
+@@ -0,0 +1,68 @@
++from __future__ import annotations
++
++import json
++from pathlib import Path
++from uuid import uuid4
++
++import pytest
++
++from viki.kernel.audit import AuditIntegrityError, VikiAuditEvent, VikiAuditLedger
++from viki.kernel.models import (
++    CapabilityName, DataClass, Identity, Invocation, ReadFileArgs, TaskContext,
++    UserMode, Workspace,
++)
++from viki.kernel.policy import PolicyEngine
++from viki.kernel.registry import build_default_registry
++
++
++def ctx(mode: UserMode) -> TaskContext:
++    return TaskContext(
++        identity=Identity("viki-agent"),
++        workspace=Workspace("ws-1", r"C:\workspace"),
++        input_data_class=DataClass.PRIVATE,
++        mode=mode,
++    )
++
++
++def test_entitlement_revision_changes_with_task_mode() -> None:
++    engine = PolicyEngine(build_default_registry())
++    assert engine.entitlement_revision(ctx(UserMode.OBSERVE)) != engine.entitlement_revision(ctx(UserMode.EDIT_WORKSPACE))
++
++
++def test_token_cannot_cross_entitlement_projection() -> None:
++    engine = PolicyEngine(build_default_registry())
++    read = Invocation(
++        capability=CapabilityName.FILESYSTEM_READ_FILE,
++        identity_id="viki-agent",
++        workspace_id="ws-1",
++        args=ReadFileArgs(path="a.txt"),
++        input_data_class=DataClass.PRIVATE,
++    )
++    _, token = engine.authorize(ctx=ctx(UserMode.OBSERVE), invocation=read)
++    assert token is not None
++    with pytest.raises(PermissionError, match="entitlement revision"):
++        engine.verify_token(ctx=ctx(UserMode.EDIT_WORKSPACE), invocation=read, token=token)
++
++
++def test_audit_ledger_round_trips_and_detects_tampering(tmp_path: Path) -> None:
++    ledger = VikiAuditLedger(tmp_path / "audit.jsonl")
++    event = {
++        "trace_id": uuid4(),
++        "capability": "filesystem.read_file",
++        "phase": "execution",
++        "decision": "allow",
++        "reason": None,
++        "args_digest": "abc123",
++    }
++    ledger.append(VikiAuditEvent(**event))
++    ledger.append(VikiAuditEvent(trace_id=uuid4(), capability="system.get_status", phase="execution", decision="allow"))
++    assert ledger.verify() == 2
++
++    lines = ledger.path.read_text(encoding="utf-8").splitlines()
++    record = json.loads(lines[0])
++    record["event"]["capability"] = "filesystem.write_file"
++    lines[0] = json.dumps(record, sort_keys=True, separators=(",", ":"))
++    ledger.path.write_text("\n".join(lines) + "\n", encoding="utf-8")
++
++    with pytest.raises(AuditIntegrityError):
++        ledger.verify()
+diff --git a/tests/viki/test_executor.py b/tests/viki/test_executor.py
+index 6cba8c4..b50461e 100644
+--- a/tests/viki/test_executor.py
++++ b/tests/viki/test_executor.py
+@@ -53,7 +53,7 @@ def test_read_is_bound_to_authorized_object(tmp_path: Path) -> None:
+     assert token is not None
+     path.write_text("second", encoding="utf-8")
+     with pytest.raises(ExecutionError):
+-        executor.execute(invocation=bound, token=token)
++        executor.execute(invocation=bound, token=token, ctx=ctx)
+ 
+ 
+ def test_read_returns_verified_content(tmp_path: Path) -> None:
+@@ -63,7 +63,7 @@ def test_read_returns_verified_content(tmp_path: Path) -> None:
+     bound = executor.bind(invoke(ctx, CapabilityName.FILESYSTEM_READ_FILE, ReadFileArgs(path="note.txt")))
+     _, token = executor.authorize(ctx=ctx, invocation=bound)
+     assert token is not None
+-    result = executor.execute(invocation=bound, token=token)
++    result = executor.execute(invocation=bound, token=token, ctx=ctx)
+     assert result.success is True
+     assert result.verified is True
+     assert result.output == "hello"
+@@ -83,7 +83,7 @@ def test_confirmed_write_is_verified(tmp_path: Path) -> None:
+     decision, token = executor.authorize(ctx=ctx, invocation=bound, confirmation_id="c1")
+     assert decision.value == "confirm"
+     assert token is not None
+-    result = executor.execute(invocation=bound, token=token, confirmation_id="c1")
++    result = executor.execute(invocation=bound, token=token, confirmation_id="c1", ctx=ctx)
+     assert result.success is True
+     assert result.verified is True
+     assert (tmp_path / "new.txt").read_text(encoding="utf-8") == "hello"
+@@ -96,7 +96,7 @@ def test_token_cannot_be_reused_for_modified_arguments(tmp_path: Path) -> None:
+     _, token = executor.authorize(ctx=ctx, invocation=first, confirmation_id="c1")
+     assert token is not None
+     with pytest.raises(PermissionError):
+-        executor.execute(invocation=second, token=token, confirmation_id="c1")
++        executor.execute(invocation=second, token=token, confirmation_id="c1", ctx=ctx)
+ 
+ 
+ def test_existing_write_detects_replacement_before_mutation(tmp_path: Path) -> None:
+@@ -108,7 +108,7 @@ def test_existing_write_detects_replacement_before_mutation(tmp_path: Path) -> N
+     assert token is not None
+     path.write_text("replaced", encoding="utf-8")
+     with pytest.raises(ExecutionError):
+-        executor.execute(invocation=bound, token=token, confirmation_id="c1")
++        executor.execute(invocation=bound, token=token, confirmation_id="c1", ctx=ctx)
+     assert path.read_text(encoding="utf-8") == "replaced"
+ 
+ 
+@@ -121,7 +121,7 @@ def test_existing_write_detects_same_size_content_change(tmp_path: Path) -> None
+     assert token is not None
+     path.write_text("xyzzy", encoding="utf-8")
+     with pytest.raises(ExecutionError):
+-        executor.execute(invocation=bound, token=token, confirmation_id="c1")
++        executor.execute(invocation=bound, token=token, confirmation_id="c1", ctx=ctx)
+     assert path.read_text(encoding="utf-8") == "xyzzy"
+ 
+ 
+@@ -143,7 +143,7 @@ def test_run_tests_has_no_shell_escape_surface(tmp_path: Path, monkeypatch: pyte
+         return Completed()
+ 
+     monkeypatch.setattr("viki.kernel.executor.subprocess.run", fake_run)
+-    result = executor.execute(invocation=invocation, token=token, confirmation_id="c1")
++    result = executor.execute(invocation=invocation, token=token, confirmation_id="c1", ctx=ctx)
+     assert result.success is True
+     assert observed["shell"] is False
+     assert observed["command"] == [sys.executable, "-m", "pytest", "-q", "tests/unit"]
+@@ -163,6 +163,6 @@ def test_status_needs_no_workspace(tmp_path: Path) -> None:
+     )
+     _, token = executor.authorize(ctx=ctx, invocation=invocation)
+     assert token is not None
+-    result = executor.execute(invocation=invocation, token=token)
++    result = executor.execute(invocation=invocation, token=token, ctx=ctx)
+     assert result.success is True
+     assert "python=" in result.output
+diff --git a/tests/viki/test_policy_kernel.py b/tests/viki/test_policy_kernel.py
+index f965284..586a30c 100644
+--- a/tests/viki/test_policy_kernel.py
++++ b/tests/viki/test_policy_kernel.py
+@@ -86,7 +86,7 @@ def test_argument_mutation_cannot_reuse_token() -> None:
+         input_data_class=inv.input_data_class,
+     )
+     with pytest.raises(PermissionError, match="canonical argument"):
+-        engine.verify_token(invocation=mutated, token=token)
++        engine.verify_token(ctx=context(), invocation=mutated, token=token)
+ 
+ 
+ def test_identity_binding_cannot_be_swapped() -> None:
+@@ -109,7 +109,7 @@ def test_identity_binding_cannot_be_swapped() -> None:
+         input_data_class=inv.input_data_class,
+     )
+     with pytest.raises(PermissionError, match="identity"):
+-        engine.verify_token(invocation=swapped, token=token)
++        engine.verify_token(ctx=context(), invocation=swapped, token=token)
+ 
+ 
+ def test_policy_revision_invalidates_old_token() -> None:
+@@ -127,7 +127,7 @@ def test_policy_revision_invalidates_old_token() -> None:
+ 
+     engine.snapshot = PolicySnapshot(secret=engine.snapshot.secret, revision="rev-2")
+     with pytest.raises(PermissionError, match="policy revision"):
+-        engine.verify_token(invocation=inv, token=token)
++        engine.verify_token(ctx=context(), invocation=inv, token=token)
+ 
+ 
+ def test_token_expiry_is_enforced() -> None:
+@@ -157,7 +157,7 @@ def test_token_expiry_is_enforced() -> None:
+     assert token is not None
+ 
+     with pytest.raises(PermissionError, match="expired"):
+-        engine.verify_token(invocation=valid, token=token, now=9999999999.0)
++        engine.verify_token(ctx=TaskContext(Identity("viki-agent"), Workspace("ws-1", r"C:\workspace"), DataClass.PUBLIC, UserMode.OBSERVE), invocation=valid, token=token, now=9999999999.0)
+ 
+ 
+ def test_deep_freeze_protects_nested_payloads() -> None:
+diff --git a/viki/integration/personaljarvis_gateway.py b/viki/integration/personaljarvis_gateway.py
+index 4261ae7..8e93469 100644
+--- a/viki/integration/personaljarvis_gateway.py
++++ b/viki/integration/personaljarvis_gateway.py
+@@ -34,22 +34,12 @@ from viki.kernel.models import (
+     Workspace,
+ )
+ from viki.kernel.policy import PolicyEngine
++from viki.kernel.projection import CapabilityProjection
+ from viki.kernel.registry import CapabilityRegistry
+ from viki.kernel.workspace import WorkspaceResolver
+ 
+ 
+-@dataclass(frozen=True, slots=True)
+-class VikiAuditEvent:
+-    """Secret-free immutable audit event for the integration seam."""
+-
+-    trace_id: UUID
+-    capability: str
+-    phase: str
+-    decision: str | None = None
+-    reason: str | None = None
+-    args_digest: str | None = None
+-
+-
++from viki.kernel.audit import VikiAuditEvent
+ @dataclass(frozen=True, slots=True)
+ class _Pending:
+     context: TaskContext
+@@ -79,6 +69,7 @@ class VikiSupervisorGateway:
+         self.audit_sink = audit_sink
+         self.pending_ttl_s = pending_ttl_s
+         self._pending: dict[UUID, _Pending] = {}
++        self.projection = CapabilityProjection(registry)
+ 
+     @property
+     def catalog_version(self) -> int:
+@@ -91,9 +82,12 @@ class VikiSupervisorGateway:
+             for name in self.registry.names()
+         )
+ 
+-    def session_catalog(self) -> tuple[SupervisorToolDescriptor, ...]:
+-        """Return the VIKI capability catalog for the active session."""
+-        return self.catalog()
++    def catalog_for(self, context: TaskContext) -> tuple[SupervisorToolDescriptor, ...]:
++        """Return only capabilities entitled for one task context."""
++        return self.projection.descriptors(context)
++
++    def entitlement_revision(self, context: TaskContext) -> str:
++        return self.projection.revision(context)
+ 
+     @staticmethod
+     def _wire_descriptor(descriptor) -> SupervisorToolDescriptor:
+@@ -161,6 +155,13 @@ class VikiSupervisorGateway:
+                 invocation=bound,
+                 created_at=monotonic(),
+             )
++            self._audit(VikiAuditEvent(
++                trace_id=request.trace_id,
++                capability=name,
++                phase="confirmation_required",
++                decision=decision.value,
++                args_digest=bound.args_digest,
++            ))
+             return ToolResult(
+                 success=False,
+                 output={
+@@ -175,7 +176,7 @@ class VikiSupervisorGateway:
+             return self._deny(request.trace_id, name, "policy returned allow without token")
+ 
+         try:
+-            result = executor.execute(invocation=bound, token=token)
++            result = executor.execute(invocation=bound, token=token, ctx=context)
+         except (ExecutionError, PermissionError) as exc:
+             return ToolResult(success=False, output="", error=str(exc))
+ 
+@@ -220,6 +221,7 @@ class VikiSupervisorGateway:
+                 invocation=pending.invocation,
+                 token=token,
+                 confirmation_id=confirmation_id,
++                ctx=pending.context,
+             )
+         except (ExecutionError, PermissionError) as exc:
+             return ToolResult(success=False, output="", error=str(exc))
+diff --git a/viki/kernel/__init__.py b/viki/kernel/__init__.py
+index f59d696..3ba1452 100644
+--- a/viki/kernel/__init__.py
++++ b/viki/kernel/__init__.py
+@@ -38,3 +38,8 @@ __all__ = [
+     "build_default_registry",
+     "deep_freeze",
+ ]
++
++from .audit import AuditIntegrityError, VikiAuditLedger
++from .projection import CapabilityProjection
++
++__all__ += ["AuditIntegrityError", "VikiAuditLedger", "CapabilityProjection"]
+diff --git a/viki/kernel/audit.py b/viki/kernel/audit.py
+new file mode 100644
+index 0000000..e7048c7
+--- /dev/null
++++ b/viki/kernel/audit.py
+@@ -0,0 +1,118 @@
++"""Tamper-evident, append-only audit ledger for VIKI invocations."""
++
++from __future__ import annotations
++
++import hashlib
++import json
++import os
++from dataclasses import dataclass
++from pathlib import Path
++from threading import RLock
++from typing import Iterable
++from uuid import UUID
++
++
++@dataclass(frozen=True, slots=True)
++class VikiAuditEvent:
++    """Secret-free immutable audit event for the VIKI security boundary."""
++
++    trace_id: UUID
++    capability: str
++    phase: str
++    decision: str | None = None
++    reason: str | None = None
++    args_digest: str | None = None
++
++
++class AuditIntegrityError(RuntimeError):
++    """Raised when an audit ledger fails integrity verification."""
++
++
++def _canonical(record: dict[str, object]) -> bytes:
++    return json.dumps(
++        record,
++        ensure_ascii=False,
++        sort_keys=True,
++        separators=(",", ":"),
++    ).encode("utf-8")
++
++
++class VikiAuditLedger:
++    """Append-only JSONL ledger with a SHA-256 hash chain.
++
++    The chain is tamper-evident, not magical immutability. An attacker who can
++    rewrite both the ledger and the external trust anchor can replace history.
++    ``verify`` should therefore run at startup/health checks and an external
++    system should anchor the terminal hash for high-assurance deployments.
++    """
++
++    def __init__(self, path: str | os.PathLike[str]) -> None:
++        self.path = Path(path)
++        self._lock = RLock()
++
++    def append(self, event: VikiAuditEvent) -> str:
++        with self._lock:
++            records = list(self._read_records())
++            sequence = len(records) + 1
++            previous_hash = records[-1]["event_hash"] if records else "0" * 64
++            record: dict[str, object] = {
++                "sequence": sequence,
++                "previous_hash": previous_hash,
++                "event": {
++                    "trace_id": str(event.trace_id),
++                    "capability": event.capability,
++                    "phase": event.phase,
++                    "decision": event.decision,
++                    "reason": event.reason,
++                    "args_digest": event.args_digest,
++                },
++            }
++            record["event_hash"] = hashlib.sha256(_canonical(record)).hexdigest()
++            self.path.parent.mkdir(parents=True, exist_ok=True)
++            with self.path.open("a", encoding="utf-8", newline="\n") as fh:
++                fh.write(json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
++                fh.write("\n")
++                fh.flush()
++                os.fsync(fh.fileno())
++            return str(record["event_hash"])
++
++    def verify(self) -> int:
++        with self._lock:
++            previous = "0" * 64
++            expected_sequence = 1
++            for record in self._read_records():
++                if record.get("sequence") != expected_sequence:
++                    raise AuditIntegrityError("audit sequence mismatch")
++                if record.get("previous_hash") != previous:
++                    raise AuditIntegrityError("audit chain link mismatch")
++                stored_hash = record.get("event_hash")
++                if not isinstance(stored_hash, str):
++                    raise AuditIntegrityError("missing audit event hash")
++                body = dict(record)
++                body.pop("event_hash", None)
++                actual_hash = hashlib.sha256(_canonical(body)).hexdigest()
++                if stored_hash != actual_hash:
++                    raise AuditIntegrityError("audit event hash mismatch")
++                previous = stored_hash
++                expected_sequence += 1
++            return expected_sequence - 1
++
++    def _read_records(self) -> Iterable[dict[str, object]]:
++        if not self.path.exists():
++            return ()
++        records: list[dict[str, object]] = []
++        with self.path.open("r", encoding="utf-8") as fh:
++            for line_no, line in enumerate(fh, 1):
++                if not line.strip():
++                    continue
++                try:
++                    value = json.loads(line)
++                except json.JSONDecodeError as exc:
++                    raise AuditIntegrityError(f"invalid audit JSON at line {line_no}") from exc
++                if not isinstance(value, dict):
++                    raise AuditIntegrityError(f"invalid audit record at line {line_no}")
++                records.append(value)
++        return records
++
++
++__all__ = ["AuditIntegrityError", "VikiAuditEvent", "VikiAuditLedger"]
+diff --git a/viki/kernel/executor.py b/viki/kernel/executor.py
+index 25f8d10..d2a9fa0 100644
+--- a/viki/kernel/executor.py
++++ b/viki/kernel/executor.py
+@@ -125,9 +125,11 @@ class SecureExecutor:
+         invocation: Invocation,
+         token: InvocationToken,
+         confirmation_id: str | None = None,
++        ctx: TaskContext,
+     ) -> ExecutionResult:
+         """Verify the exact invocation token, then execute the capability."""
+         self.policy.verify_token(
++            ctx=ctx,
+             invocation=invocation,
+             token=token,
+             confirmation_id=confirmation_id,
+diff --git a/viki/kernel/models.py b/viki/kernel/models.py
+index 21a7b6e..4166c04 100644
+--- a/viki/kernel/models.py
++++ b/viki/kernel/models.py
+@@ -164,6 +164,7 @@ class InvocationToken:
+         secret: bytes,
+         invocation: Invocation,
+         policy_revision: str,
++        entitlement_revision: str,
+         expires_at: float,
+         confirmation_id: str | None,
+     ) -> "InvocationToken":
+@@ -175,6 +176,7 @@ class InvocationToken:
+             "identity_id": invocation.identity_id,
+             "input_data_class": invocation.input_data_class.value,
+             "policy_revision": policy_revision,
++            "entitlement_revision": entitlement_revision,
+             "workspace_id": invocation.workspace_id,
+             "object_binding": (
+                 {
+@@ -200,6 +202,7 @@ class InvocationToken:
+         secret: bytes,
+         invocation: Invocation,
+         policy_revision: str,
++        entitlement_revision: str,
+         confirmation_id: str | None,
+         now: float | None = None,
+     ) -> None:
+@@ -220,6 +223,8 @@ class InvocationToken:
+             raise PermissionError("invocation token expired")
+         if payload["policy_revision"] != policy_revision:
+             raise PermissionError("invocation token policy revision is stale")
++        if payload.get("entitlement_revision") != entitlement_revision:
++            raise PermissionError("invocation token entitlement revision is stale")
+         if payload["confirmation_id"] != confirmation_id:
+             raise PermissionError("confirmation binding mismatch")
+         if payload["capability"] != invocation.capability.value:
+diff --git a/viki/kernel/policy.py b/viki/kernel/policy.py
+index 4ea5802..281b4f4 100644
+--- a/viki/kernel/policy.py
++++ b/viki/kernel/policy.py
+@@ -1,8 +1,7 @@
+-"""Authoritative entitlement + authorization policy for Phase 1."""
++"""Authoritative entitlement + authorization policy for the VIKI kernel."""
+ 
+ from __future__ import annotations
+ 
+-import hashlib
+ import secrets
+ import time
+ from dataclasses import dataclass
+@@ -14,6 +13,7 @@ from .models import (
+     PolicyDecision,
+     TaskContext,
+ )
++from .projection import CapabilityProjection
+ from .registry import CapabilityRegistry
+ 
+ 
+@@ -28,15 +28,23 @@ class PolicySnapshot:
+ 
+ 
+ class PolicyEngine:
+-    """Two-stage policy: projection (entitlement) then exact invocation auth."""
++    """Two-stage policy: entitlement projection, then exact invocation auth."""
+ 
+-    def __init__(self, registry: CapabilityRegistry, snapshot: PolicySnapshot | None = None) -> None:
++    def __init__(
++        self,
++        registry: CapabilityRegistry,
++        snapshot: PolicySnapshot | None = None,
++    ) -> None:
+         self.registry = registry
+         self.snapshot = snapshot or PolicySnapshot.create()
++        self.projection = CapabilityProjection(registry)
+ 
+     def project(self, ctx: TaskContext):
+         return self.registry.project(ctx)
+ 
++    def entitlement_revision(self, ctx: TaskContext) -> str:
++        return self.projection.revision(ctx)
++
+     def authorize(
+         self,
+         *,
+@@ -46,6 +54,7 @@ class PolicyEngine:
+         ttl_s: float = 30.0,
+     ) -> tuple[PolicyDecision, InvocationToken | None]:
+         projected = {descriptor.name for descriptor in self.project(ctx)}
++        entitlement_revision = self.entitlement_revision(ctx)
+         if invocation.capability not in projected:
+             return PolicyDecision.DENY, None
+ 
+@@ -69,6 +78,7 @@ class PolicyEngine:
+             secret=self.snapshot.secret,
+             invocation=invocation,
+             policy_revision=self.snapshot.revision,
++            entitlement_revision=entitlement_revision,
+             expires_at=expires_at,
+             confirmation_id=confirmation_id,
+         )
+@@ -77,6 +87,7 @@ class PolicyEngine:
+     def verify_token(
+         self,
+         *,
++        ctx: TaskContext,
+         invocation: Invocation,
+         token: InvocationToken,
+         confirmation_id: str | None = None,
+@@ -86,7 +97,7 @@ class PolicyEngine:
+             secret=self.snapshot.secret,
+             invocation=invocation,
+             policy_revision=self.snapshot.revision,
++            entitlement_revision=self.entitlement_revision(ctx),
+             confirmation_id=confirmation_id,
+             now=now,
+         )
+-
+diff --git a/viki/kernel/projection.py b/viki/kernel/projection.py
+new file mode 100644
+index 0000000..d263368
+--- /dev/null
++++ b/viki/kernel/projection.py
+@@ -0,0 +1,45 @@
++"""Deterministic task-scoped capability projection.
++
++Entitlement is computed before model/tool execution from the task context.
++The resulting capability set receives a deterministic revision so an
++authorization token can be invalidated when entitlement changes.
++"""
++
++from __future__ import annotations
++
++import hashlib
++
++from .models import TaskContext, canonical_json
++from .registry import CapabilityRegistry
++
++
++class CapabilityProjection:
++    """Build and fingerprint the capability set available to one task."""
++
++    def __init__(self, registry: CapabilityRegistry) -> None:
++        self.registry = registry
++
++    def names(self, ctx: TaskContext) -> tuple[str, ...]:
++        return tuple(item.name.value for item in self.registry.project(ctx))
++
++    def revision(self, ctx: TaskContext) -> str:
++        projected = self.registry.project(ctx)
++        payload = {
++            "identity_id": ctx.identity.identity_id,
++            "identity_kind": ctx.identity.kind,
++            "workspace_id": ctx.workspace.workspace_id if ctx.workspace else None,
++            "data_class": ctx.input_data_class.value,
++            "mode": ctx.mode.value,
++            "capabilities": [
++                {
++                    "name": item.name.value,
++                    "default_decision": item.default_decision,
++                    "schema": item.args_model.model_json_schema(),
++                }
++                for item in projected
++            ],
++        }
++        return hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
++
++
++__all__ = ["CapabilityProjection"]

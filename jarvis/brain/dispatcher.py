@@ -12,6 +12,12 @@ that is the responsibility of `BrainManager` (so we can switch between providers
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from viki.kernel.models import TaskContext
+
+
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 from uuid import UUID, uuid4
@@ -47,6 +53,7 @@ class BrainDispatcher:
         max_tokens: int = 32_768,
         deadline_s: float | None = None,
         reasoning_effort: ReasoningEffort | None = None,
+        thinking_enabled: bool | None = None,
         tool_context: dict[str, Any] | None = None,
         loop_control: LoopControl | None = None,
     ) -> None:
@@ -73,6 +80,7 @@ class BrainDispatcher:
         # BrainRequest this dispatcher issues (see ToolUseLoop.reasoning_effort
         # and BrainRequest.reasoning_effort). ``None`` = provider default.
         self._reasoning_effort = reasoning_effort
+        self._thinking_enabled = thinking_enabled
         # Steering / phases / verification for this turn's loop, or None.
         self._loop_control = loop_control
 
@@ -92,6 +100,7 @@ class BrainDispatcher:
             max_tokens=self._max_tokens,
             deadline_s=self._deadline_s,
             reasoning_effort=self._reasoning_effort,
+            thinking_enabled=self._thinking_enabled,
             tool_context=self._tool_context,
             loop_control=self._loop_control,
         )
@@ -118,6 +127,7 @@ class BrainDispatcher:
         reply_language: str = "auto",
         conversation_language: str = "",
         voice_confirm: bool = False,
+        viki_task_context: "TaskContext | None" = None,
     ) -> StreamingAggregate:
         """Execute a complete turn (including the tool-use loop if tools are configured).
 
@@ -149,6 +159,19 @@ class BrainDispatcher:
         messages.append(BrainMessage(role="user", content=user_content, images=images))
 
         if self._tools and self._executor is not None:
+            effective_tool_context = dict(self._tool_context)
+            viki_gate = effective_tool_context.get("_viki_brain_tool_gate")
+            if viki_gate is not None:
+                if viki_task_context is None:
+                    raise ValueError(
+                        "VIKI tool gate requires a TaskContext for every dispatch"
+                    )
+                effective_tool_context["_viki_task_context"] = viki_task_context
+            elif viki_task_context is not None:
+                raise ValueError(
+                    "viki_task_context supplied without a VIKI brain tool gate"
+                )
+
             loop = ToolUseLoop(
                 self._brain,
                 self._tools,
@@ -161,7 +184,8 @@ class BrainDispatcher:
                 max_tokens=self._max_tokens,
                 deadline_s=self._deadline_s,
                 reasoning_effort=self._reasoning_effort,
-                tool_context=self._tool_context,
+                thinking_enabled=self._thinking_enabled,
+                tool_context=effective_tool_context,
                 loop_control=self._loop_control,
             )
             return await loop.run(
@@ -185,6 +209,7 @@ class BrainDispatcher:
             max_tokens=self._max_tokens,
             stream=True,
             reasoning_effort=self._reasoning_effort,
+            thinking_enabled=self._thinking_enabled,
         )
         if text_consumer is not None:
 

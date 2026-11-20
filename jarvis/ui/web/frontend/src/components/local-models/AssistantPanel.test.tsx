@@ -83,6 +83,7 @@ function finishedTurnWithProposal() {
         provider: "openrouter",
         model: "m",
         effort: "",
+        thinkingEnabled: null,
         runner: "api",
         status: "done" as const,
         blocks: [{ kind: "text" as const, id: "live", text: PROPOSAL_TEXT }],

@@ -1,0 +1,1323 @@
+VIKI PHASE 6D-CLOSE ? EXECUTION PATH INVENTORY
+========================================================================
+Repository: C:\Users\LOCAL_TEST\PersonalJarvis
+
+1. TEXTUAL REFERENCES
+------------------------------------------------------------------------
+jarvis\admin\client.py:66:     """High-level interface: ``AdminClient(bus, cancel_token).execute(op)``.
+jarvis\admin\ipc.py:268:             resp = await self._executor.execute(op)
+jarvis\agent_chat\approval_bridge.py:1: """The chat's approval card answers ``ToolExecutor``'s ticket.
+jarvis\agent_chat\approval_bridge.py:4: run through ``ToolExecutor`` (jarvis/safety/tool_executor.py). When the
+jarvis\agent_chat\control.py:366:         executor = getattr(brain, "_tool_executor", None)
+jarvis\agent_chat\control.py:412:                 outcome = await executor.execute(
+jarvis\agent_chat\control_store.py:37:             for row in self._db.execute(
+jarvis\agent_chat\control_store.py:45:                     self._db.execute(
+jarvis\agent_chat\control_store.py:53:             row = self._db.execute(
+jarvis\agent_chat\control_store.py:65:             self._db.execute(
+jarvis\agent_chat\control_store.py:74:             self._db.execute(
+jarvis\agent_chat\control_store.py:83:             row = self._db.execute(
+jarvis\agent_chat\control_store.py:95:                 self._db.execute(statement, (sid,))
+jarvis\agent_chat\control_store.py:107:             row = self._db.execute(
+jarvis\agent_chat\control_store.py:121:             self._db.execute(
+jarvis\agent_chat\control_store.py:130:             self._db.execute(
+jarvis\agent_chat\folder_tools.py:10: through ``ToolExecutor`` like any other Jarvis tool — risk tiers, blacklist,
+jarvis\agent_chat\runner_brain.py:20: surface, every call goes through ``ToolExecutor``, and the chat's permission
+jarvis\agent_chat\runner_cli.py:48: :class:`~jarvis.core.protocols.SupervisorToolGateway`.
+jarvis\agent_chat\store.py:127:                 self._conn.execute("PRAGMA journal_mode=WAL")
+jarvis\agent_chat\store.py:139:             for row in self._conn.execute("PRAGMA table_info(agent_chat_sessions)").fetchall()
+jarvis\agent_chat\store.py:144:             self._conn.execute(
+jarvis\agent_chat\store.py:151:             self._conn.execute(
+jarvis\agent_chat\store.py:182:             self._conn.execute(
+jarvis\agent_chat\store.py:196:             row = self._conn.execute(
+jarvis\agent_chat\store.py:207:                 rows = self._conn.execute(
+jarvis\agent_chat\store.py:212:                 rows = self._conn.execute(
+jarvis\agent_chat\store.py:240:             self._conn.execute(
+jarvis\agent_chat\store.py:255:             row = self._conn.execute("PRAGMA user_version").fetchone()
+jarvis\agent_chat\store.py:261:             self._conn.execute(f"PRAGMA user_version = {int(version)}")
+jarvis\agent_chat\store.py:267:             rows = self._conn.execute(
+jarvis\agent_chat\store.py:283:             self._conn.execute(
+jarvis\agent_chat\store.py:292:             cur = self._conn.execute(
+jarvis\agent_chat\store.py:295:             self._conn.execute("DELETE FROM agent_chat_events WHERE session_id = ?", (session_id,))
+jarvis\agent_chat\store.py:314:             row = self._conn.execute(
+jarvis\agent_chat\store.py:320:             self._conn.execute(
+jarvis\agent_chat\store.py:327:                 self._conn.execute(
+jarvis\agent_chat\store.py:337:                     self._conn.execute(
+jarvis\agent_chat\store.py:343:                 self._conn.execute(
+jarvis\agent_chat\store.py:368:             rows = self._conn.execute(
+jarvis\agent_screen\tools.py:6: engine dispatches by name through the ToolExecutor, so swapping the tool map
+jarvis\agent_screen\tools.py:8: the engine's action code — and without leaving the ToolExecutor choke point
+jarvis\agentic_ide\agent_sessions.py:599:         return list(con.execute(query, params))
+jarvis\agentic_ide\agent_sessions.py:1155:         for row in conn.execute(
+jarvis\artifacts\source_data.py:15: through the ``ToolExecutor`` (never a direct ``Tool.execute`` — AP-3), so the
+jarvis\artifacts\source_data.py:160:     """Read every named source through *executor* (a ``ToolExecutor``).
+jarvis\artifacts\source_data.py:211:     return await executor.execute(
+jarvis\board\aggregator.py:275:             row = self.db.execute(
+jarvis\board\aggregator.py:318:         daily_rows = self.db.execute(
+jarvis\board\aggregator.py:324:         records_rows = self.db.execute(
+jarvis\board\aggregator.py:480:             for row in conn.execute(
+jarvis\board\aggregator.py:502:             for row in conn.execute(
+jarvis\board\aggregator.py:539:             row = conn.execute(
+jarvis\board\aggregator.py:576:             conn.execute("BEGIN")
+jarvis\board\aggregator.py:582:                 conn.execute(
+jarvis\board\aggregator.py:616:         row = conn.execute(
+jarvis\board\aggregator.py:630:         row = conn.execute(
+jarvis\board\aggregator.py:644:         row = conn.execute(
+jarvis\board\aggregator.py:658:         row = conn.execute(
+jarvis\board\aggregator.py:672:         row = conn.execute(
+jarvis\board\aggregator.py:686:         row = conn.execute(
+jarvis\board\aggregator.py:701:             conn.execute("BEGIN")
+jarvis\board\aggregator.py:703:                 conn.execute(
+jarvis\board\aggregator.py:722:             conn.execute(
+jarvis\board\aggregator.py:805:         row[1] for row in conn.execute("PRAGMA table_info(daily_stats)").fetchall()
+jarvis\board\aggregator.py:809:             conn.execute(f"ALTER TABLE daily_stats ADD COLUMN {name} {decl}")
+jarvis\board\evaluator.py:80:         rows = self._conn.execute(
+jarvis\board\evaluator.py:100:         self._conn.execute(
+jarvis\board\evaluator.py:134:         row = self._conn.execute(
+jarvis\board\evaluator.py:313:         cur = conn.execute(
+jarvis\board\evaluator.py:354:                 r["id"]: r for r in conn.execute(
+jarvis\board\profile.py:101:             conn.execute(
+jarvis\board\profile.py:113:             row = conn.execute(
+jarvis\board\profile.py:131:             row = conn.execute(
+jarvis\board\profile.py:156:             conn.execute(
+jarvis\board\profile.py:175:             rows = conn.execute(
+jarvis\board\profile.py:467:         rows = conn.execute(
+jarvis\board\profile.py:506:         tbl = conn.execute(
+jarvis\board\profile.py:511:         rows = conn.execute(
+jarvis\board\profile.py:526:         overdue_rows = conn.execute(
+jarvis\board\scheduler.py:210:             row = conn.execute(
+jarvis\board\scheduler.py:220:             conn.execute(
+jarvis\board\store.py:66:             totals = conn.execute(
+jarvis\board\store.py:86:             window = conn.execute(
+jarvis\board\store.py:106:             tool_rows = conn.execute(
+jarvis\board\store.py:175:             rows = conn.execute(
+jarvis\board\store.py:226:             rows = conn.execute(
+jarvis\board\store.py:264:                 rows = conn.execute(
+jarvis\board\store.py:269:                 rows = conn.execute(
+jarvis\board\store.py:302:             rows = conn.execute(
+jarvis\board\store.py:331:             row = conn.execute(
+jarvis\board\store.py:369:         row = conn.execute(
+jarvis\board\store.py:392:     rows = conn.execute(
+jarvis\board\sync.py:146:         rows = conn.execute(
+jarvis\board\sync.py:173:         row = conn.execute(
+jarvis\brain\__init__.py:14:     "BrainDispatcher",
+jarvis\brain\__init__.py:20:     "ToolUseLoop",
+jarvis\brain\__init__.py:26:     "BrainDispatcher": (".dispatcher", "BrainDispatcher"),
+jarvis\brain\__init__.py:32:     "ToolUseLoop": (".tool_use_loop", "ToolUseLoop"),
+jarvis\brain\dispatcher.py:1: """BrainDispatcher: higher-level wrapper around the tool-use loop with config integration.
+jarvis\brain\dispatcher.py:3: A `BrainDispatcher` holds a Brain instance + Tool-Registry + ToolExecutor
+jarvis\brain\dispatcher.py:33: from jarvis.safety.tool_executor import ToolExecutor
+jarvis\brain\dispatcher.py:38: from .tool_use_loop import ToolUseLoop
+jarvis\brain\dispatcher.py:41: class BrainDispatcher:
+jarvis\brain\dispatcher.py:49:         executor: ToolExecutor | None = None,
+jarvis\brain\dispatcher.py:76:         # See ToolUseLoop.deadline_s; ``None`` = unbounded (default).
+jarvis\brain\dispatcher.py:79:         # BrainRequest this dispatcher issues (see ToolUseLoop.reasoning_effort
+jarvis\brain\dispatcher.py:89:     def with_brain(self, brain: Brain) -> BrainDispatcher:
+jarvis\brain\dispatcher.py:91:         return BrainDispatcher(
+jarvis\brain\dispatcher.py:172:             loop = ToolUseLoop(
+jarvis\brain\factory.py:850:         from jarvis.brain.tool_gateway import BrainSupervisorToolGateway
+jarvis\brain\factory.py:871:             BrainSupervisorToolGateway(
+jarvis\brain\factory.py:909:     from jarvis.safety import ApprovalWorkflow, RiskTierEvaluator, ToolExecutor
+jarvis\brain\factory.py:939:     executor = ToolExecutor(
+jarvis\brain\factory.py:1166:         tool_executor=executor,
+jarvis\brain\factory.py:1342:             # through the ToolExecutor for risk-tier / blacklist / audit parity
+jarvis\brain\factory.py:1382:                 tool_executor=executor,
+jarvis\brain\factory.py:1585:     from jarvis.safety import ApprovalWorkflow, RiskTierEvaluator, ToolExecutor
+jarvis\brain\factory.py:1615:     executor = ToolExecutor(
+jarvis\brain\factory.py:1661:         tool_executor=executor,
+jarvis\brain\launcher.py:87:     tool_executor = None
+jarvis\brain\launcher.py:90:         from jarvis.safety import ApprovalWorkflow, RiskTierEvaluator, ToolExecutor
+jarvis\brain\launcher.py:95:         tool_executor = ToolExecutor(
+jarvis\brain\launcher.py:107:         tool_executor=tool_executor,
+jarvis\brain\manager.py:88: from jarvis.safety.tool_executor import ToolExecutor
+jarvis\brain\manager.py:106: from .dispatcher import BrainDispatcher
+jarvis\brain\manager.py:463: # ToolUseLoop forces ONE final tool-less synthesis round over the evidence
+jarvis\brain\manager.py:470: # churn does not — but ``deadline_s`` is a single float fixed at ToolUseLoop
+jarvis\brain\manager.py:2029:         # raw bodies, URLs, tokens, and headers. The normal ToolUseLoop gives
+jarvis\brain\manager.py:2709:         tool_executor: ToolExecutor | None = None,
+jarvis\brain\manager.py:2734:         self._tool_executor = tool_executor
+jarvis\brain\manager.py:2954:         tool_executor: ToolExecutor | None = None,
+jarvis\brain\manager.py:3143:             tool_executor=tool_executor,
+jarvis\brain\manager.py:3650:     ) -> BrainDispatcher:
+jarvis\brain\manager.py:3712:         return BrainDispatcher(
+jarvis\brain\manager.py:3715:             executor=self._tool_executor,
+jarvis\brain\manager.py:4485:         #       ("run_shell"). ToolUseLoop._resolve_tool carries a comment
+jarvis\brain\manager.py:5433:         the ``ToolExecutor`` (never a direct ``Tool.execute`` — AP-3) so the
+jarvis\brain\manager.py:5440:         if tool is None or self._tool_executor is None:
+jarvis\brain\manager.py:5443:                 tool_name, tool is not None, self._tool_executor is not None,
+jarvis\brain\manager.py:5447:             res = await self._tool_executor.execute(
+jarvis\brain\manager.py:6520:         if tool is None or self._tool_executor is None:
+jarvis\brain\manager.py:6563:             result = await self._tool_executor.execute(
+jarvis\brain\manager.py:7231:         if tool is None or self._tool_executor is None:
+jarvis\brain\manager.py:7235:             await self._tool_executor.execute(
+jarvis\brain\manager.py:7296:         if tool is None or self._tool_executor is None:
+jarvis\brain\manager.py:7299:             result = await self._tool_executor.execute(
+jarvis\brain\manager.py:8515:         if "spawn_worker" not in self._tools or self._tool_executor is None:
+jarvis\brain\manager.py:9035:         if self._tool_executor is None:
+jarvis\brain\manager.py:9064:                         self._tool_executor.execute(
+jarvis\brain\manager.py:9348:                 self._tool_executor.execute(
+jarvis\brain\manager.py:9638:         if self._tool_executor is None:
+jarvis\brain\manager.py:9745:                 self._tool_executor.execute(
+jarvis\brain\manager.py:10106:                 result = await self._tool_executor.execute_confirmed(
+jarvis\brain\manager.py:10176:             await self._tool_executor.cancel_pending(trace_id)
+jarvis\brain\manager.py:10250:         if tool is None or self._tool_executor is None:
+jarvis\brain\manager.py:10305:         result = await self._tool_executor.execute(
+jarvis\brain\manager.py:10349:         if tool is None or self._tool_executor is None:
+jarvis\brain\manager.py:10386:         result = await self._tool_executor.execute(
+jarvis\brain\manager.py:10420:         Every other leaked tool runs through the same ``ToolExecutor`` a
+jarvis\brain\manager.py:10435:         if self._tool_executor is None:
+jarvis\brain\manager.py:10444:         result = await self._tool_executor.execute(
+jarvis\brain\manager.py:11509:                 # HERE (via the ToolExecutor) and inject its result as concrete
+jarvis\brain\manager.py:12459:         # Text-serialized calls are recovered inside BrainDispatcher's shared
+jarvis\brain\manager.py:12460:         # ToolUseLoop, where the exact turn-scoped tool surface, deadline,
+jarvis\brain\manager.py:13112:                 ToolExecutor,
+jarvis\brain\manager.py:13120:             # ToolExecutor is retained (risk policy + approval are session-stable);
+jarvis\brain\manager.py:13122:             executor = self._tool_executor
+jarvis\brain\manager.py:13132:                 executor = ToolExecutor(
+jarvis\brain\manager.py:13299:     def _tool_executor_ref(self) -> ToolExecutor | None:
+jarvis\brain\manager.py:13300:         return self._tool_executor
+jarvis\brain\manager.py:13321:     def dispatcher(self) -> BrainDispatcher:
+jarvis\brain\manager.py:13400:         Tool calls still flow through the shared ``ToolExecutor`` — so
+jarvis\brain\plausibility.py:14:   The ``ToolExecutor`` then triggers an additional voice confirmation on top
+jarvis\brain\plausibility.py:51:         require_confirmation: ``True`` if the ``ToolExecutor`` should request
+jarvis\brain\router.py:19: The loop (text stream + tool use) runs in `BrainDispatcher`; `RouterBrain`
+jarvis\brain\router.py:43: from jarvis.safety.tool_executor import ToolExecutor
+jarvis\brain\router.py:185:         tool_executor: ToolExecutor,
+jarvis\brain\router.py:200:             tool_executor=tool_executor,
+jarvis\brain\router.py:525:         if self._manager._tools and self._manager._tool_executor is not None:
+jarvis\brain\tool_call_recovery.py:6: action. Recovered calls still pass through ToolUseLoop and ToolExecutor.
+jarvis\brain\tool_gateway.py:4: concrete ``Tool`` objects and ``ToolExecutor`` remain inside the brain layer,
+jarvis\brain\tool_gateway.py:27: class BrainSupervisorToolGateway:
+jarvis\brain\tool_gateway.py:155:         executor = getattr(self._manager, "_tool_executor", None)
+jarvis\brain\tool_gateway.py:183:         return await executor.execute(
+jarvis\brain\tool_gateway.py:217:     async def execute_confirmed(
+jarvis\brain\tool_gateway.py:222:         executor = getattr(self._manager, "_tool_executor", None)
+jarvis\brain\tool_gateway.py:223:         resume = getattr(executor, "execute_confirmed", None)
+jarvis\brain\tool_gateway.py:245:         executor = getattr(self._manager, "_tool_executor", None)
+jarvis\brain\tool_gateway.py:258:         executor = getattr(self._manager, "_tool_executor", None)
+jarvis\brain\tool_gateway.py:264: __all__ = ["BrainSupervisorToolGateway"]
+jarvis\brain\tool_use_loop.py:7:        a. Per tool-call: lookup + intent sanity check + ToolExecutor.execute()
+jarvis\brain\tool_use_loop.py:44: from jarvis.safety.tool_executor import VOICE_CONFIRM_SENTINEL, ToolExecutor
+jarvis\brain\tool_use_loop.py:626: class ToolUseLoop:
+jarvis\brain\tool_use_loop.py:633:         executor: ToolExecutor,
+jarvis\brain\tool_use_loop.py:647:         # (see BrainDispatcher.tool_context). Per-turn keys set below win.
+jarvis\brain\tool_use_loop.py:833:         The guard branches in ``run`` never reach ``ToolExecutor.execute``, so
+jarvis\brain\tool_use_loop.py:1557:                     result = await self._executor.execute(
+jarvis\clis\usage_log.py:93:             cur.execute(
+jarvis\clis\usage_log.py:113:             cur.execute(
+jarvis\clis\usage_log.py:128:             cur.execute(
+jarvis\clis\usage_log.py:164:             rows = cur.execute(sql, params).fetchall()
+jarvis\clis\usage_log.py:182:             rows = cur.execute(sql, (trace_id, limit)).fetchall()
+jarvis\clis\usage_log.py:194:             return int(cur.execute(sql, params).fetchone()[0])
+jarvis\clis\usage_log.py:198:             row = cur.execute(
+jarvis\clis\usage_log.py:211:             total, success, avg_dur, last = cur.execute(
+jarvis\clis\usage_log.py:219:             top_rows = cur.execute(
+jarvis\clis\usage_log.py:225:             caller_rows = cur.execute(
+jarvis\clis\usage_log.py:241:             cur.execute("DELETE FROM cli_invocations WHERE started_at < ?", (cutoff_ms,))
+jarvis\clis\usage_log.py:246:             cur.execute("DELETE FROM cli_invocations WHERE cli_name = ?", (cli_name,))
+jarvis\clis\usage_log.py:259:             cur.execute(
+jarvis\clis\usage_log.py:280:             cur.execute(
+jarvis\clis\usage_log.py:284:             cur.execute("CREATE INDEX IF NOT EXISTS idx_trace ON cli_invocations(trace_id)")
+jarvis\clis\usage_log.py:285:             cur.execute(
+jarvis\clis\usage_log.py:296:             self._conn.execute("PRAGMA journal_mode=WAL")
+jarvis\clis\usage_log.py:297:             self._conn.execute("PRAGMA synchronous=NORMAL")
+jarvis\clis\usage_log.py:298:             self._conn.execute("PRAGMA foreign_keys=ON")
+jarvis\control\cost.py:246:             row = conn.execute(
+jarvis\control\cost.py:260:                 conn.execute(
+jarvis\core\events.py:470:     # Already redacted + length-capped by the ToolExecutor before publish.
+jarvis\core\events.py:517:     # ToolExecutor before publish (``jarvis.core.redact.safe_preview``) so no
+jarvis\core\protocols.py:463: class SupervisorToolGateway(Protocol):
+jarvis\core\protocols.py:480:     async def execute_confirmed(
+jarvis\costs\cli_usage_index.py:1370:             blob_row = conn.execute(
+jarvis\costs\cli_usage_index.py:1378:             meta_rows = list(conn.execute("SELECT idx, data FROM gen_metadata ORDER BY idx"))
+jarvis\costs\cli_usage_index.py:1456:         for row in conn.execute(
+jarvis\costs\cli_usage_index.py:1617:         conn.execute("PRAGMA journal_mode=WAL")
+jarvis\costs\cli_usage_index.py:1618:         conn.execute("PRAGMA synchronous=NORMAL")
+jarvis\costs\cli_usage_index.py:1620:         version = _int(conn.execute("PRAGMA user_version").fetchone()[0])
+jarvis\costs\cli_usage_index.py:1623:             conn.execute(f"PRAGMA user_version={_SCHEMA_VERSION}")
+jarvis\costs\cli_usage_index.py:1643:     columns = {r[1] for r in conn.execute("PRAGMA table_info(cli_turns)")}
+jarvis\costs\cli_usage_index.py:1646:         conn.execute("ALTER TABLE cli_turns ADD COLUMN cost_usd REAL NOT NULL DEFAULT 0")
+jarvis\costs\cli_usage_index.py:1650:         conn.execute(
+jarvis\costs\cli_usage_index.py:1654:         conn.execute(
+jarvis\costs\cli_usage_index.py:1668:         conn.execute("DELETE FROM indexed_files")
+jarvis\costs\cli_usage_index.py:1674:         table = conn.execute(
+jarvis\costs\cli_usage_index.py:1679:         return conn.execute("SELECT 1 FROM cli_turns LIMIT 1").fetchone() is not None
+jarvis\costs\cli_usage_index.py:1754:         conn.execute("DELETE FROM indexed_files WHERE path = ?", (key,))
+jarvis\costs\cli_usage_index.py:1762:             for row in conn.execute(
+jarvis\costs\cli_usage_index.py:1882:         for row in conn.execute(
+jarvis\costs\cli_usage_index.py:1926:         for row in conn.execute(
+jarvis\costs\cli_usage_index.py:1973:             row = conn.execute("SELECT COUNT(*) AS n FROM cli_turns").fetchone()
+jarvis\costs\cli_usage_index.py:2055:         conn.execute("DELETE FROM cli_turns WHERE path = ?", (key,))
+jarvis\costs\cli_usage_index.py:2061:     row = conn.execute("SELECT COUNT(*) FROM cli_turns WHERE path = ?", (key,)).fetchone()
+jarvis\costs\cli_usage_index.py:2083:             conn.execute(
+jarvis\costs\cli_usage_index.py:2087:         conn.execute(
+jarvis\costs\ledger.py:185:                         conn.execute(
+jarvis\costs\ledger.py:207:             conn.execute("PRAGMA journal_mode=WAL")
+jarvis\costs\ledger.py:208:             conn.execute("PRAGMA synchronous=NORMAL")
+jarvis\costs\ledger.py:284:         for row in conn.execute(
+jarvis\costs\sources.py:135:     row = conn.execute(
+jarvis\costs\sources.py:188:         for row in conn.execute(
+jarvis\costs\sources.py:198:             for row in conn.execute(
+jarvis\costs\sources.py:341:             for row in conn.execute(
+jarvis\costs\sources.py:355:         for row in conn.execute(
+jarvis\costs\sources.py:373:         for row in conn.execute(
+jarvis\costs\sources.py:463:             for r in conn.execute("SELECT id, prompt FROM missions")
+jarvis\costs\sources.py:466:         for r in conn.execute(
+jarvis\costs\sources.py:480:         for row in conn.execute(
+jarvis\costs\sources.py:560:         for row in conn.execute(
+jarvis\cu\actuate\__init__.py:13: tools remain the ToolExecutor-gated choke points (AP-3) and delegate their
+jarvis\cu\engine.py:398:     """Run one action through the ToolExecutor (AP-3 choke point)."""
+jarvis\cu\engine.py:415:     executor = ctx.tool_executor
+jarvis\cu\engine.py:417:         return False, "tool_executor not wired"
+jarvis\cu\engine.py:420:             executor.execute(
+jarvis\docs\search.py:76:             connection.execute("PRAGMA journal_mode=WAL")
+jarvis\docs\search.py:78:             connection.execute("PRAGMA journal_mode=DELETE")
+jarvis\docs\search.py:79:         connection.execute(
+jarvis\docs\search.py:115:             self._conn.execute(
+jarvis\docs\search.py:118:             self._conn.execute(
+jarvis\docs\search.py:129:             self._conn.execute("DELETE FROM docs_index WHERE slug = ?", (slug,))
+jarvis\docs\search.py:202:                         temp_connection.execute("ROLLBACK")
+jarvis\docs\search.py:228:         connection.execute("BEGIN IMMEDIATE")
+jarvis\docs\search.py:238:             connection.execute("COMMIT")
+jarvis\docs\search.py:240:             connection.execute("ROLLBACK")
+jarvis\docs\search.py:282:                 cursor = self._conn.execute(sql, params)
+jarvis\friends\messages.py:60:         await self._conn.execute(
+jarvis\friends\messages.py:85:         async with self._conn.execute(
+jarvis\friends\messages.py:107:         await self._conn.execute(
+jarvis\friends\peer.py:123:         await self._conn.execute(
+jarvis\friends\peer.py:153:         async with self._conn.execute(
+jarvis\friends\peer.py:163:         async with self._conn.execute(
+jarvis\friends\peer.py:173:         async with self._conn.execute(
+jarvis\friends\peer.py:182:         await self._conn.execute(
+jarvis\friends\peer.py:196:             await self._conn.execute(
+jarvis\friends\peer.py:202:         await self._conn.execute(
+jarvis\friends\peer.py:209:         await self._conn.execute(
+jarvis\friends\peer.py:218:         await self._conn.execute(
+jarvis\friends\registry.py:107:             await self._conn.execute("PRAGMA journal_mode=WAL")
+jarvis\friends\registry.py:135:         await conn.execute(
+jarvis\friends\registry.py:152:         async with conn.execute(
+jarvis\friends\registry.py:169:         async with conn.execute(
+jarvis\friends\registry.py:187:         async with conn.execute(
+jarvis\friends\registry.py:192:         await conn.execute(
+jarvis\friends\registry.py:195:         await conn.execute(
+jarvis\friends\registry.py:200:         await conn.execute(
+jarvis\friends\registry.py:203:         await conn.execute("DELETE FROM friends WHERE id = ?", (str(friend_id),))
+jarvis\friends\registry.py:211:         async with conn.execute(
+jarvis\friends\registry.py:218:             await conn.execute(
+jarvis\friends\registry.py:222:         await conn.execute(
+jarvis\friends\registry.py:240:         await conn.execute(
+jarvis\friends\registry.py:248:         async with conn.execute(
+jarvis\friends\registry.py:261:         async with conn.execute(
+jarvis\friends\registry.py:284:         async with conn.execute(
+jarvis\friends\registry.py:336:         await conn.execute(
+jarvis\harness\action_registry.py:230:     return await executor.execute(
+jarvis\harness\action_registry.py:266:     type_result = await executor.execute(
+jarvis\harness\action_registry.py:272:     return await executor.execute(
+jarvis\harness\computer_use_context.py:5: ToolExecutor, etc., we maintain a process-wide context singleton.
+jarvis\harness\computer_use_context.py:29:     `brain_manager` and `tool_executor` are typed as `Any` to avoid importing
+jarvis\harness\computer_use_context.py:35:     tool_executor: Any                    # jarvis.safety.tool_executor.ToolExecutor
+jarvis\harness\screenshot_only_loop.py:3195:             executor.execute(
+jarvis\harness\screenshot_only_loop.py:3501:     executor = ctx.tool_executor
+jarvis\harness\screenshot_only_loop.py:3503:         return False, "tool_executor not wired"
+jarvis\harness\screenshot_only_loop.py:3531:                         executor.execute(
+jarvis\harness\screenshot_only_loop.py:3546:                 executor.execute(
+jarvis\harness\screenshot_only_loop.py:3593:                 executor.execute(
+jarvis\harness\screenshot_only_loop.py:3615:                 executor.execute(
+jarvis\harness\screenshot_only_loop.py:3669:                 executor.execute(
+jarvis\harness\screenshot_only_loop.py:3691:         # Audit #13: route through the ToolExecutor when the drag tool is wired
+jarvis\harness\screenshot_only_loop.py:3700:                     executor.execute(
+jarvis\harness\screenshot_only_loop.py:3739:                 executor.execute(
+jarvis\harness\screenshot_only_loop.py:3759:         # Audit #13: route through the ToolExecutor when the switch_window tool is
+jarvis\harness\screenshot_only_loop.py:3769:                     executor.execute(
+jarvis\harness\screenshot_only_loop_june13.py:1711:             executor.execute(
+jarvis\harness\screenshot_only_loop_june13.py:1863:     executor = ctx.tool_executor
+jarvis\harness\screenshot_only_loop_june13.py:1865:         return False, "tool_executor not wired"
+jarvis\harness\screenshot_only_loop_june13.py:1884:                 executor.execute(
+jarvis\harness\screenshot_only_loop_june13.py:1910:                 executor.execute(
+jarvis\harness\screenshot_only_loop_june13.py:1932:                 executor.execute(
+jarvis\harness\screenshot_only_loop_june13.py:1976:                 executor.execute(
+jarvis\harness\screenshot_only_loop_june13.py:1999:                 executor.execute(
+jarvis\harness\screenshot_only_loop_stable.py:2777:             executor.execute(
+jarvis\harness\screenshot_only_loop_stable.py:3070:     executor = ctx.tool_executor
+jarvis\harness\screenshot_only_loop_stable.py:3072:         return False, "tool_executor not wired"
+jarvis\harness\screenshot_only_loop_stable.py:3100:                         executor.execute(
+jarvis\harness\screenshot_only_loop_stable.py:3115:                 executor.execute(
+jarvis\harness\screenshot_only_loop_stable.py:3141:                 executor.execute(
+jarvis\harness\screenshot_only_loop_stable.py:3163:                 executor.execute(
+jarvis\harness\screenshot_only_loop_stable.py:3207:                 executor.execute(
+jarvis\harness\screenshot_only_loop_stable.py:3254:                 executor.execute(
+jarvis\live\native.py:303:             result = await self._tools.execute(
+jarvis\live\session.py:517:                     result = await self._tools.execute(
+jarvis\live\state.py:54:             row = self._db.execute(
+jarvis\live\state.py:71:             self._db.execute(
+jarvis\live\state.py:79:             self._db.execute(
+jarvis\live\state.py:88:                 self._db.execute(
+jarvis\live\state.py:104:             self._db.execute(
+jarvis\live\state.py:117:             self._db.execute(
+jarvis\live\state.py:124:             rows = self._db.execute(
+jarvis\live\state.py:135:             rows = self._db.execute(
+jarvis\live\tools.py:14: from jarvis.core.protocols import SupervisorToolGateway, SupervisorToolRequest
+jarvis\live\tools.py:16: from jarvis.safety.tool_executor import VOICE_CONFIRM_SENTINEL
+jarvis\live\tools.py:56:         gateway: SupervisorToolGateway,
+jarvis\live\tools.py:222:                     result = await self.gateway.execute_confirmed(trace, self._request(trace))
+jarvis\live\tools.py:224:                 result = await self.gateway.execute_confirmed(trace, self._request(trace))
+jarvis\live\tools.py:252:                 result = await self.gateway.execute(canonical, args, self._request(trace))
+jarvis\live\tools.py:265:             result = await self.gateway.execute(canonical, args, self._request(trace))
+jarvis\local_models\assistant_tools.py:7: wraps the chat's folder tools — so every call goes through ``ToolExecutor``
+jarvis\mcp\jarvis_tools_server.py:17: :class:`~jarvis.core.protocols.SupervisorToolGateway` and executed through it,
+jarvis\mcp\jarvis_tools_server.py:264:                 result = await gateway.execute(name, dict(arguments or {}), request)
+jarvis\memory\migration_runner.py:93:     cur = conn.execute("PRAGMA user_version")
+jarvis\memory\migration_runner.py:120:         conn.execute(f"PRAGMA user_version = {number}")
+jarvis\memory\migration_runner.py:134:     cur = await conn.execute("PRAGMA user_version")
+jarvis\memory\migration_runner.py:158:         await conn.execute(f"PRAGMA user_version = {number}")
+jarvis\memory\recall.py:128:         cur = await conn.execute(
+jarvis\memory\recall.py:175:         cur = await conn.execute(sql, tuple(params))
+jarvis\memory\recall.py:201:         cur = await conn.execute(sql, tuple(params))
+jarvis\memory\recall.py:209:         cur = await conn.execute(
+jarvis\memory\recall.py:223:         await conn.execute(
+jarvis\memory\recall.py:236:         cur = await conn.execute(
+jarvis\memory\recall.py:261:         cur = await conn.execute(
+jarvis\memory\recall.py:275:         await conn.execute(
+jarvis\memory\recall.py:302:         cur = await conn.execute(
+jarvis\memory\recall.py:334:         cur = await conn.execute(
+jarvis\memory\recall.py:367:         cur = await conn.execute(sql, tuple(params))
+jarvis\memory\recall.py:406:         cur = await conn.execute(sql, tuple(params))
+jarvis\memory\wiki\fts_index.py:160:     conn.execute("DELETE FROM wiki_fts")
+jarvis\memory\wiki\fts_index.py:214:     conn.execute("DELETE FROM wiki_fts WHERE path = ?", (rel,))
+jarvis\memory\wiki\fts_index.py:228:         row = conn.execute(
+jarvis\memory\wiki\fts_index.py:286:     options = {row[0] for row in conn.execute("PRAGMA compile_options").fetchall()}
+jarvis\memory\wiki\fts_index.py:313:     conn.execute(
+jarvis\memory\wiki\fts_index.py:433:     conn.execute("DELETE FROM wiki_fts WHERE path = ?", (rel_path,))
+jarvis\memory\wiki\fts_index.py:434:     conn.execute(
+jarvis\memory\wiki\health.py:167:             rows = conn.execute("SELECT path, mtime FROM wiki_fts").fetchall()
+jarvis\memory\wiki\journal.py:159:             conn.execute("PRAGMA busy_timeout=5000")
+jarvis\memory\wiki\journal.py:160:             conn.execute("PRAGMA foreign_keys=ON")
+jarvis\memory\wiki\journal.py:174:                 for row in conn.execute(
+jarvis\memory\wiki\journal.py:179:                 conn.execute(
+jarvis\memory\wiki\journal.py:275:                 cur = conn.execute(
+jarvis\memory\wiki\journal.py:309:             cur = conn.execute(
+jarvis\memory\wiki\journal.py:323:             conn.execute(
+jarvis\memory\wiki\journal.py:331:             conn.execute(
+jarvis\memory\wiki\journal.py:342:             conn.execute(
+jarvis\memory\wiki\journal.py:348:                 conn.execute(
+jarvis\memory\wiki\journal.py:396:                 cur = conn.execute(
+jarvis\memory\wiki\journal.py:403:                 cur = conn.execute(
+jarvis\memory\wiki\journal.py:462:             cur = conn.execute(
+jarvis\memory\wiki\journal.py:531:             cur = conn.execute(
+jarvis\memory\wiki\journal.py:560:             row = conn.execute(
+jarvis\memory\wiki\journal.py:585:             row = conn.execute(
+jarvis\memory\wiki\journal.py:650:             rows = conn.execute(query, keys).fetchall()
+jarvis\memory\wiki\journal.py:704:             row = conn.execute(
+jarvis\memory\wiki\journal.py:717:             row = conn.execute(
+jarvis\memory\wiki\journal.py:729:             row = conn.execute(
+jarvis\memory\wiki\search.py:187:             conn.execute(
+jarvis\memory\wiki\search.py:248:         cursor = conn.execute(sql, (match_expr, k))
+jarvis\missions\event_store.py:48:         await conn.execute("PRAGMA journal_mode=WAL")
+jarvis\missions\event_store.py:49:         await conn.execute("PRAGMA synchronous=NORMAL")
+jarvis\missions\event_store.py:50:         await conn.execute("PRAGMA busy_timeout=5000")
+jarvis\missions\event_store.py:51:         await conn.execute("PRAGMA foreign_keys=ON")
+jarvis\missions\event_store.py:66:         cur = await self.conn.execute("PRAGMA table_info(missions)")
+jarvis\missions\event_store.py:72:             await self.conn.execute(
+jarvis\missions\event_store.py:77:             await self.conn.execute(
+jarvis\missions\event_store.py:82:             await self.conn.execute(
+jarvis\missions\event_store.py:115:         cur = await self.conn.execute(
+jarvis\missions\event_store.py:149:         cur = await self.conn.execute(
+jarvis\missions\event_store.py:165:         cur = await self.conn.execute(
+jarvis\missions\event_store.py:199:         await self.conn.execute(
+jarvis\missions\event_store.py:232:         cur = await self.conn.execute(
+jarvis\missions\event_store.py:256:         await self.conn.execute(
+jarvis\missions\event_store.py:290:         cur = await self.conn.execute(sql, params)
+jarvis\missions\event_store.py:312:         cur = await self.conn.execute(
+jarvis\missions\event_store.py:340:         cur = await self.conn.execute(
+jarvis\missions\event_store.py:362:         cur = await self.conn.execute(
+jarvis\missions\event_store.py:378:         await self.conn.execute(
+jarvis\missions\event_store.py:385:         cur = await self.conn.execute(
+jarvis\missions\event_store.py:394:         await self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+jarvis\missions\manager.py:223:         cur = await self._store.conn.execute(
+jarvis\missions\safety\path_guard.py:14: `tool_executor` already has a risk-tier blacklist at the tool level; here
+jarvis\missions\tool_approvals.py:48:     path through ``ToolExecutor``.
+jarvis\missions\workers\api_agent_worker.py:524:                         broker_result = await broker_binding.execute(name, tool_input)
+jarvis\missions\workers\worker_tool_broker.py:1: """Mission-scoped bridge from worker tools to the supervisor ToolExecutor.
+jarvis\missions\workers\worker_tool_broker.py:6: actual tool object and executes it through ``ToolExecutor``; a worker never
+jarvis\missions\workers\worker_tool_broker.py:38: # Approval alone may consume ToolExecutor's 60-second window. Keep the process
+jarvis\missions\workers\worker_tool_broker.py:380:             result = await self.gateway.execute(
+jarvis\missions\workers\worker_tool_broker.py:511:         return await self._scope.execute(name, arguments)
+jarvis\missions\workers\worker_tool_broker.py:629:             scope.execute(name, arguments), scope.loop
+jarvis\plugins\brain\codex.py:255:         # never a second set of host/MCP/browser tools outside ToolExecutor.
+jarvis\plugins\harness\computer_use.py:5: `VisionEngine`, `BrainManager`, `ToolExecutor`, `CancelToken`, and
+jarvis\plugins\harness\computer_use.py:144:             ctx.tool_executor is not None,
+jarvis\plugins\realtime\openai_realtime.py:1682:     # the provider and performs one bounded ToolExecutor-backed web lookup.
+jarvis\plugins\tool\app_command.py:21: (ToolExecutor two-turn voice confirmation); the rest run at ``monitor``.
+jarvis\plugins\tool\call_contact.py:14: Risk tier ``ask``: dialing a real person is consequential, so the ToolExecutor's
+jarvis\plugins\tool\computer_use_tool.py:19: through the ToolExecutor risk tiers (ADR-0008). The tool itself is a direct,
+jarvis\plugins\tool\computer_use_tool.py:221:             return await self._dispatch.execute(
+jarvis\plugins\tool\computer_use_tool.py:277:             result = await self._dispatch.execute(
+jarvis\plugins\tool\contact_lookup.py:27: ``ToolExecutor``. Never a spawn (AP-5/AP-14). Risk tier ``safe``: a pure read
+jarvis\plugins\tool\create_artifact.py:176:         ``executor`` (the ``ToolExecutor``) and ``tools_resolver`` (the router's
+jarvis\plugins\tool\dispatch_to_admin.py:13: 3. ``AdminClient.execute(op, destructive_approved=...)``.
+jarvis\plugins\tool\dispatch_to_admin.py:104:             resp = await client.execute(
+jarvis\plugins\tool\message_agent.py:36:             return await MessageAgentTool(runtime, runtime.lead_id).execute(args, ctx)
+jarvis\plugins\tool\run_shell.py:5: command string inside ``ToolExecutor`` before this tool executes, so it is
+jarvis\plugins\tool\run_shell.py:175:         the ToolExecutor consults this hook before arming a confirmation.
+jarvis\plugins\tool\run_shell.py:188:         Consumed by ``ToolExecutor`` when this call is deferred for two-turn
+jarvis\plugins\tool\run_skill.py:30:   ``jarvis/safety/tool_executor.py``); a TODO marker keeps that boundary
+jarvis\realtime\session.py:242: # (ToolExecutor risk tiers, two-turn voice confirm, spawn-worker escalation)
+jarvis\realtime\session.py:2651:         # The tool the delegated turn is ACTUALLY running (ToolExecutor's
+jarvis\realtime\session.py:12285:                 gateway.execute(
+jarvis\realtime\tools.py:42:     SupervisorToolGateway,
+jarvis\realtime\tools.py:46: from jarvis.safety.tool_executor import VOICE_CONFIRM_SENTINEL
+jarvis\realtime\tools.py:60: # parameters, and the ToolExecutor enforces the risk rules regardless. A
+jarvis\realtime\tools.py:495:     """Expose the live router tools and execute only through ``ToolExecutor``."""
+jarvis\realtime\tools.py:502:         gateway: SupervisorToolGateway | None = None,
+jarvis\realtime\tools.py:736:         ``ToolExecutor`` action.
+jarvis\realtime\tools.py:803:         # Provider retries can overlap a slow execute_confirmed. Serialize the
+jarvis\realtime\tools.py:882:             result = await self._execute_confirmed(pending.trace_id)
+jarvis\realtime\tools.py:931:             return await self._gateway.execute(
+jarvis\realtime\tools.py:946:         return await self._executor.execute(
+jarvis\realtime\tools.py:958:     async def _execute_confirmed(self, trace_id: UUID) -> Any:
+jarvis\realtime\tools.py:960:             return await self._gateway.execute_confirmed(
+jarvis\realtime\tools.py:969:         return await self._executor.execute_confirmed(
+jarvis\safety\__init__.py:5: tool_executor -> risk_tier``. Concrete modules load only when their public name
+jarvis\safety\__init__.py:6: is requested, while ``from jarvis.safety import ToolExecutor`` remains stable.
+jarvis\safety\__init__.py:16:     from .tool_executor import ToolExecutor
+jarvis\safety\__init__.py:24:     "ToolExecutor",
+jarvis\safety\__init__.py:49:     if name == "ToolExecutor":
+jarvis\safety\__init__.py:50:         from .tool_executor import ToolExecutor
+jarvis\safety\__init__.py:52:         return ToolExecutor
+jarvis\safety\approval.py:4: 1. ToolExecutor publishes `ActionProposed(trace_id, tool, args, tier)`
+jarvis\safety\approval_surface.py:11:     via ``ToolExecutor.execute_confirmed``).
+jarvis\safety\approval_surface.py:38: ``BrainSupervisorToolGateway``, ``WorkerToolBroker``). ``resolve_approval_
+jarvis\safety\approval_surface.py:78: #: call. It is stamped by ``BrainSupervisorToolGateway`` from the broker's
+jarvis\safety\explicit_intent.py:17: ToolExecutor).
+jarvis\safety\tool_executor.py:1: """ToolExecutor: orchestrates risk-eval → plausibility → approval → execute → event log.
+jarvis\safety\tool_executor.py:3: The only authorized entry point for tool calls. Calling `Tool.execute()`
+jarvis\safety\tool_executor.py:58: # and ends the turn. The next "ja" re-runs the action via ``execute_confirmed``.
+jarvis\safety\tool_executor.py:94: class ToolExecutor:
+jarvis\safety\tool_executor.py:114:         # conversational turn, keyed by trace_id, awaiting an ``execute_confirmed``
+jarvis\safety\tool_executor.py:141:         the ToolExecutor is built earlier in the bootstrap order than
+jarvis\safety\tool_executor.py:412:             # ``execute_confirmed`` (AD-OE: the talker never awaits heavy/blocking
+jarvis\safety\tool_executor.py:513:             result = await tool.execute(args, ctx)
+jarvis\safety\tool_executor.py:544:     async def execute_confirmed(
+jarvis\safety\tool_executor.py:576:             result = await tool.execute(args, ctx)
+jarvis\sessions\recorder.py:1150:         # "why"). Already redacted + capped at publish time by the ToolExecutor,
+jarvis\sessions\store.py:67:             conn.execute("PRAGMA journal_mode=WAL")
+jarvis\sessions\store.py:68:             conn.execute("PRAGMA synchronous=NORMAL")
+jarvis\sessions\store.py:69:             conn.execute("PRAGMA busy_timeout=5000")
+jarvis\sessions\store.py:70:             conn.execute("PRAGMA foreign_keys=ON")
+jarvis\sessions\store.py:76:                 conn.execute("SELECT json_extract('{\"a\":1}', '$.a')").fetchone()
+jarvis\sessions\store.py:97:             for row in self._conn.execute("PRAGMA table_info(voice_sessions)").fetchall()
+jarvis\sessions\store.py:100:             self._conn.execute(
+jarvis\sessions\store.py:111:         self._conn.execute(
+jarvis\sessions\store.py:136:         cur = self._conn.execute("PRAGMA table_info(voice_turns)")
+jarvis\sessions\store.py:139:             self._conn.execute(
+jarvis\sessions\store.py:144:             self._conn.execute(
+jarvis\sessions\store.py:149:             self._conn.execute(
+jarvis\sessions\store.py:155:             self._conn.execute(
+jarvis\sessions\store.py:160:             self._conn.execute(
+jarvis\sessions\store.py:166:             self._conn.execute(
+jarvis\sessions\store.py:178:             self._conn.execute(
+jarvis\sessions\store.py:214:             self._c.execute(
+jarvis\sessions\store.py:239:             self._c.execute(
+jarvis\sessions\store.py:258:             self._c.execute(
+jarvis\sessions\store.py:293:             self._c.execute(
+jarvis\sessions\store.py:330:             self._c.execute(
+jarvis\sessions\store.py:393:             self._c.execute(
+jarvis\sessions\store.py:414:             self._c.execute(
+jarvis\sessions\store.py:433:             cur = self._c.execute(
+jarvis\sessions\store.py:517:             cur = self._c.execute(
+jarvis\sessions\store.py:565:             cur = self._c.execute(
+jarvis\sessions\store.py:575:             cur = self._c.execute(
+jarvis\sessions\store.py:598:             cur = self._c.execute(
+jarvis\sessions\store.py:613:             cur = self._c.execute(
+jarvis\sessions\store.py:660:             rows = self._c.execute(sql, params).fetchall()
+jarvis\sessions\store.py:678:             cur = self._c.execute(
+jarvis\sessions\store.py:700:             cur = self._c.execute(
+jarvis\sessions\store.py:704:             self._c.execute(
+jarvis\sessions\store.py:723:             row = self._c.execute(
+jarvis\sessions\store.py:739:             row = self._c.execute(
+jarvis\sessions\store.py:764:             rows = self._c.execute(
+jarvis\sessions\store.py:774:                     self._c.execute(
+jarvis\sessions\store.py:783:             self._c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+jarvis\skills\runner.py:396:                 result = await tool_obj.execute(tool_args, ctx)
+jarvis\society\__init__.py:21: ``ToolExecutor.execute()`` ever turns an agent's intent into an action (AP-3),
+jarvis\society\agent_tools.py:11: ``ToolExecutor.execute()`` like every other (AP-3).
+jarvis\society\approvals.py:11: ToolExecutor raises before anything), the agent's ``require_approval``
+jarvis\society\browser\bridge.py:247:         result = await executor.execute(
+jarvis\society\conversation.py:51:             self._db.execute("CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(text)")
+jarvis\society\conversation.py:57:             self._db.execute(
+jarvis\society\conversation.py:74:                 cursor = self._db.execute(
+jarvis\society\conversation.py:79:                     self._db.execute(
+jarvis\society\conversation.py:91:                 rows = self._db.execute(
+jarvis\society\conversation.py:99:                 rows = self._db.execute(
+jarvis\society\conversation.py:117:             rows = self._db.execute(
+jarvis\society\conversation.py:125:             row = self._db.execute(
+jarvis\society\conversation.py:134:             self._db.execute(
+jarvis\society\conversation.py:151:             cursor = self._db.execute(
+jarvis\society\conversation.py:163:             rows = self._db.execute(
+jarvis\society\conversation.py:176:             self._db.execute(
+jarvis\society\learning.py:379:             await tool.execute(
+jarvis\society\review.py:284:             brain_manager(), "_tool_executor", None
+jarvis\society\review.py:288:         applied = await executor.execute(
+jarvis\society\store.py:97:             await conn.execute("PRAGMA journal_mode=WAL")
+jarvis\society\store.py:98:             await conn.execute("PRAGMA synchronous=NORMAL")
+jarvis\society\store.py:99:             await conn.execute("PRAGMA busy_timeout=5000")
+jarvis\society\store.py:100:             await conn.execute("PRAGMA foreign_keys=ON")
+jarvis\society\store.py:115:         cur = await self.conn.execute("PRAGMA table_info(society_agents)")
+jarvis\society\store.py:122:             await self.conn.execute(
+jarvis\society\store.py:127:             await self.conn.execute(
+jarvis\society\store.py:133:             await self.conn.execute(
+jarvis\society\store.py:151:         cur = await self.conn.execute(
+jarvis\society\store.py:165:         cur = await self.conn.execute("PRAGMA table_info(society_agents)")
+jarvis\society\store.py:168:         await self.conn.execute("PRAGMA foreign_keys=OFF")
+jarvis\society\store.py:170:             await self.conn.execute("BEGIN")
+jarvis\society\store.py:171:             await self.conn.execute(fresh_ddl)
+jarvis\society\store.py:172:             cur = await self.conn.execute("PRAGMA table_info(society_agents__new)")
+jarvis\society\store.py:180:             await self.conn.execute(copy_sql)
+jarvis\society\store.py:181:             await self.conn.execute("DROP TABLE society_agents")
+jarvis\society\store.py:182:             await self.conn.execute("ALTER TABLE society_agents__new RENAME TO society_agents")
+jarvis\society\store.py:183:             await self.conn.execute(
+jarvis\society\store.py:186:             await self.conn.execute("COMMIT")
+jarvis\society\store.py:188:             await self.conn.execute("ROLLBACK")
+jarvis\society\store.py:191:             await self.conn.execute("PRAGMA foreign_keys=ON")
+jarvis\society\store.py:198:             await self.conn.execute(
+jarvis\society\store.py:219:         cur = await self.conn.execute("SELECT value FROM society_meta WHERE key = ?", (key,))
+jarvis\society\store.py:225:         await self.conn.execute(
+jarvis\society\store.py:233:         cur = await self.conn.execute(
+jarvis\society\store.py:253:         cur = await self.conn.execute(
+jarvis\society\store.py:282:         async with self.conn.execute(
+jarvis\society\store.py:289:         await self.conn.execute(
+jarvis\society\store.py:295:         async with self.conn.execute(
+jarvis\society\store.py:305:         cur = await self.conn.execute(
+jarvis\society\store.py:316:         cur = await self.conn.execute(
+jarvis\society\store.py:328:         cur = await self.conn.execute(
+jarvis\society\store.py:339:         cur = await self.conn.execute(
+jarvis\society\store.py:351:         cur = await self.conn.execute(
+jarvis\society\store.py:365:         cur = await self.conn.execute(
+jarvis\society\store.py:375:         cur = await self.conn.execute("SELECT COALESCE(MAX(seq), 0) FROM society_events")
+jarvis\society\store.py:381:         cur = await self.conn.execute(
+jarvis\society\store.py:389:         cur = await self.conn.execute(
+jarvis\society\store.py:408:         cur = await self.conn.execute(
+jarvis\society\store.py:432:         await self.conn.execute(
+jarvis\society\store.py:443:         cur = await self.conn.execute(
+jarvis\society\store.py:453:         cur = await self.conn.execute(
+jarvis\society\store.py:462:         cur = await self.conn.execute(
+jarvis\society\store.py:475:         cur = await self.conn.execute(sql)
+jarvis\society\store.py:485:         await self.conn.execute(
+jarvis\society\store.py:494:         await self.conn.execute(
+jarvis\society\store.py:501:         cur = await self.conn.execute("SELECT * FROM society_rooms WHERE room_id = ?", (room_id,))
+jarvis\society\store.py:509:             cur = await self.conn.execute("SELECT * FROM society_rooms ORDER BY created_ms DESC")
+jarvis\society\store.py:511:             cur = await self.conn.execute(
+jarvis\society\store.py:523:         await self.conn.execute(
+jarvis\society\store.py:532:         cur = await self.conn.execute(
+jarvis\society\store.py:542:         cur = await self.conn.execute("SELECT * FROM approvals WHERE id = ?", (approval_id,))
+jarvis\society\store.py:560:         cur = await self.conn.execute(
+jarvis\society\store.py:575:         await self.conn.execute(
+jarvis\society\store.py:584:         cur = await self.conn.execute(
+jarvis\society\store.py:593:         cur = await self.conn.execute(
+jarvis\society\store.py:602:         cur = await self.conn.execute(
+jarvis\society\store.py:614:             cur = await self.conn.execute(
+jarvis\society\store.py:619:             cur = await self.conn.execute(
+jarvis\society\store.py:629:         cur = await self.conn.execute(
+jarvis\society\store.py:637:             await self.conn.execute(
+jarvis\society\store.py:658:         cur = await self.conn.execute(
+jarvis\society\store.py:667:         cur = await self.conn.execute(
+jarvis\society\surface.py:405:         return await self._inner.execute(args, ctx)
+jarvis\society\surface.py:479:         return await self._inner.execute(args, ctx)
+jarvis\speech\pipeline.py:16692:         tool-use-loop boundary (``on_progress`` threaded down to ``ToolUseLoop``).
+jarvis\state\chat_store.py:112:         have = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+jarvis\state\chat_store.py:114:             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+jarvis\state\chat_store.py:174:                 conn.execute("PRAGMA journal_mode=WAL")
+jarvis\state\chat_store.py:175:             conn.execute("PRAGMA synchronous=NORMAL")
+jarvis\state\chat_store.py:176:             conn.execute("PRAGMA busy_timeout=5000")
+jarvis\state\chat_store.py:177:             conn.execute("PRAGMA foreign_keys=ON")
+jarvis\state\chat_store.py:205:             rows = conn.execute(
+jarvis\state\chat_store.py:253:             head = conn.execute(
+jarvis\state\chat_store.py:260:             msgs = conn.execute(
+jarvis\state\chat_store.py:292:             existing = conn.execute(
+jarvis\state\chat_store.py:297:                 conn.execute(
+jarvis\state\chat_store.py:323:             exists = conn.execute(
+jarvis\state\chat_store.py:358:             conn.execute(
+jarvis\state\chat_store.py:364:             conn.execute(
+jarvis\state\chat_store.py:370:                 head = conn.execute(
+jarvis\state\chat_store.py:375:                     conn.execute(
+jarvis\state\chat_store.py:394:             cur = conn.execute(
+jarvis\state\chat_store.py:410:             cur = conn.execute(
+jarvis\state\chat_store.py:420:             conn.execute(
+jarvis\tasks\hook_inbox.py:72:         async with self._conn.execute(sql, args) as cursor:
+jarvis\tasks\hook_inbox.py:119:             inserted = await self._conn.execute(
+jarvis\tasks\hook_inbox.py:128:             await self._conn.execute(
+jarvis\tasks\hook_inbox.py:138:         async with self._conn.execute(
+jarvis\tasks\hook_inbox.py:145:         await self._conn.execute(
+jarvis\tasks\hook_inbox.py:163:         await self._conn.execute(
+jarvis\tasks\hook_inbox.py:171:         await self._conn.execute(
+jarvis\tasks\hook_inbox.py:175:         await self._conn.execute(
+jarvis\tasks\runner.py:15: - ``ToolCallAction`` → ``ToolExecutor.execute(tool, args)`` via the tool
+jarvis\tasks\runner.py:78: class _ToolExecutorLike(Protocol):
+jarvis\tasks\runner.py:129:         tool_executor: _ToolExecutorLike | None = None,
+jarvis\tasks\runner.py:143:         self._executor = tool_executor
+jarvis\tasks\runner.py:687:             raise RuntimeError("ToolExecutor or tool registry not configured")
+jarvis\tasks\runner.py:702:         result = await self._executor.execute(
+jarvis\tasks\source_store.py:23:         async with self.connection.execute(
+jarvis\tasks\source_store.py:30:         await self.connection.execute(
+jarvis\tasks\source_store.py:39:         await self.connection.execute(
+jarvis\tasks\store.py:88:         await self._conn.execute("PRAGMA journal_mode = WAL")
+jarvis\tasks\store.py:89:         await self._conn.execute("PRAGMA busy_timeout = 5000")
+jarvis\tasks\store.py:90:         await self._conn.execute("PRAGMA foreign_keys = ON")
+jarvis\tasks\store.py:100:         async with self._conn.execute("PRAGMA table_info(task_hook_deliveries)") as cursor:
+jarvis\tasks\store.py:103:             await self._conn.execute(
+jarvis\tasks\store.py:171:         cursor = await self._require_conn().execute(
+jarvis\tasks\store.py:181:         cur = await conn.execute(
+jarvis\tasks\store.py:193:         await conn.execute("PRAGMA foreign_keys = OFF")
+jarvis\tasks\store.py:195:             await conn.execute("BEGIN")
+jarvis\tasks\store.py:196:             await conn.execute(_TASKS_REBUILD_SQL)
+jarvis\tasks\store.py:197:             await conn.execute(
+jarvis\tasks\store.py:203:             await conn.execute("DROP TABLE tasks")
+jarvis\tasks\store.py:204:             await conn.execute("ALTER TABLE tasks_new RENAME TO tasks")
+jarvis\tasks\store.py:205:             await conn.execute("COMMIT")
+jarvis\tasks\store.py:207:             await conn.execute("ROLLBACK")
+jarvis\tasks\store.py:210:             await conn.execute("PRAGMA foreign_keys = ON")
+jarvis\tasks\store.py:224:         await conn.execute("UPDATE tasks SET due_at_ns = ? WHERE id = ?", (due_at_ns, task_id))
+jarvis\tasks\store.py:230:         cursor = await self._require_conn().execute(
+jarvis\tasks\store.py:314:         await conn.execute(
+jarvis\tasks\store.py:381:         await conn.execute(sql, tuple(params))
+jarvis\tasks\store.py:396:         cur = await conn.execute(
+jarvis\tasks\store.py:403:         await conn.execute(
+jarvis\tasks\store.py:440:         cur = await conn.execute(sql, tuple(params))
+jarvis\tasks\store.py:448:         cur = await conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,))
+jarvis\tasks\store.py:455:         cur = await conn.execute(
+jarvis\tasks\store.py:500:         cur = await conn.execute(sql, tuple(params))
+jarvis\tasks\store.py:515:         cur = await conn.execute("SELECT spec_json FROM tasks WHERE id = ?", (task_id,))
+jarvis\tasks\store.py:525:         cur = await conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+jarvis\tasks\store.py:542:         cur = await conn.execute(
+jarvis\ui\desktop_app.py:1997:             def _tool_executor_ref(self) -> Any:
+jarvis\ui\desktop_app.py:1998:                 return getattr(brain_holder["brain"], "_tool_executor_ref", None)
+jarvis\ui\desktop_app.py:2380:                 tool_executor=None,
+jarvis\ui\desktop_app.py:2463:             # BrainManager / ToolUseLoop can consume them uniformly.
+jarvis\ui\desktop_app.py:2587:                 # run through the brain's own risk-tier-aware ToolExecutor.
+jarvis\ui\web\agent_chat_routes.py:119:         return await _service(request).controls.execute(session_id, body)
+jarvis\ui\web\cli_routes.py:911:     acceptable. Never call ``Tool.execute()`` directly here (AP-3); execution
+jarvis\ui\web\cli_routes.py:912:     still flows through the brain's ``ToolExecutor``.
+jarvis\ui\web\cli_routes.py:1039:     Execution flows through the brain's normal ``ToolExecutor`` (risk-tier /
+jarvis\ui\web\cli_routes.py:1040:     whitelist / plausibility) — never ``Tool.execute()`` directly (AP-3).
+jarvis\ui\web\friends_routes.py:230:     await conn.execute(
+jarvis\ui\web\missions_routes.py:187:     cur = await mgr.store.conn.execute(sql, params)
+jarvis\ui\web\missions_routes.py:222:     cur = await mgr.store.conn.execute(
+jarvis\ui\web\outputs_routes.py:284:             cur = await mgr.store.conn.execute(
+jarvis\ui\web\outputs_routes.py:332:         cur = await conn.execute(
+jarvis\ui\web\outputs_routes.py:446:         cur = await mgr.store.conn.execute(
+jarvis\ui\web\server.py:3736:             getattr(state, "brain", None), "_tool_executor", None
+jarvis\ui\web\wiki_routes.py:1085:                 before = int(conn.execute("SELECT COUNT(*) FROM wiki_fts").fetchone()[0])
+jarvis\ui\web\wiki_routes.py:1237:                     conn.execute(
+jarvis\ui\web\wiki_routes.py:1242:                 row = conn.execute(
+jarvis\ui\web\wiki_routes.py:1257:                 audit = conn.execute(
+jarvis\ui\web\wiki_routes.py:1293:                 decisions = conn.execute(
+jarvis\voice\tool_confirmation.py:210:     Used by ``ToolExecutor`` on an unattended surface (a scheduled workflow, a
+jarvis\workflows\runner.py:114: class _ToolExecutorLike(Protocol):
+jarvis\workflows\runner.py:124:     """Live view of the brain's tool registry AND its ToolExecutor.
+jarvis\workflows\runner.py:128:     is the registry, ``brain._tool_executor_ref`` the executor.
+jarvis\workflows\runner.py:158:         executor = getattr(self._brain_ref(), "_tool_executor_ref", None)
+jarvis\workflows\runner.py:160:             raise RuntimeError("No ToolExecutor available — the brain is still starting up")
+jarvis\workflows\runner.py:161:         return await executor.execute(tool, args, **kwargs)
+jarvis\workflows\runner.py:180:         tool_executor: _ToolExecutorLike | None = None,
+jarvis\workflows\runner.py:187:         self._executor = tool_executor
+jarvis\workflows\runner.py:202:     def attach_tools(self, registry: Any, executor: _ToolExecutorLike) -> None:
+jarvis\workflows\runner.py:560:         result = await self._executor.execute(
+jarvis\workflows\store.py:40:         await self._conn.execute("PRAGMA journal_mode = WAL")
+jarvis\workflows\store.py:41:         await self._conn.execute("PRAGMA busy_timeout = 5000")
+jarvis\workflows\store.py:42:         await self._conn.execute("PRAGMA foreign_keys = ON")
+jarvis\workflows\store.py:78:         await conn.execute(
+jarvis\workflows\store.py:108:         cur = await conn.execute("SELECT * FROM workflows WHERE id = ?", (workflow_id,))
+jarvis\workflows\store.py:125:         cur = await conn.execute(
+jarvis\workflows\store.py:134:         await conn.execute(
+jarvis\workflows\store.py:141:         await conn.execute(
+jarvis\workflows\store.py:150:         await conn.execute(
+jarvis\workflows\store.py:157:         cur = await conn.execute("DELETE FROM workflows WHERE id = ?", (workflow_id,))
+jarvis\workflows\store.py:177:         await conn.execute(
+jarvis\workflows\store.py:203:             await conn.execute(
+jarvis\workflows\store.py:212:             await conn.execute(
+jarvis\workflows\store.py:237:         await conn.execute(
+jarvis\workflows\store.py:264:             cur = await conn.execute(
+jarvis\workflows\store.py:269:             cur = await conn.execute(
+jarvis\workflows\store.py:280:         cur = await conn.execute("SELECT * FROM workflow_runs WHERE id = ?", (run_id,))
+jarvis\workflows\store.py:286:         cur = await conn.execute(
+jarvis\workflows\store.py:309:         await conn.execute(
+jarvis\workflows\store.py:328:         await conn.execute(
+jarvis\workflows\store.py:344:         cur = await conn.execute(
+
+2. AST-LEVEL CALL / CONSTRUCTION INVENTORY
+------------------------------------------------------------------------
+jarvis\admin\ipc.py:268: CALL .execute(...)
+jarvis\agent_chat\control.py:412: CALL .execute(...)
+jarvis\agent_chat\control_store.py:65: CALL .execute(...)
+jarvis\agent_chat\control_store.py:74: CALL .execute(...)
+jarvis\agent_chat\control_store.py:121: CALL .execute(...)
+jarvis\agent_chat\control_store.py:130: CALL .execute(...)
+jarvis\agent_chat\control_store.py:95: CALL .execute(...)
+jarvis\agent_chat\control_store.py:37: CALL .execute(...)
+jarvis\agent_chat\control_store.py:45: CALL .execute(...)
+jarvis\agent_chat\control_store.py:53: CALL .execute(...)
+jarvis\agent_chat\control_store.py:83: CALL .execute(...)
+jarvis\agent_chat\control_store.py:107: CALL .execute(...)
+jarvis\agent_chat\store.py:144: CALL .execute(...)
+jarvis\agent_chat\store.py:151: CALL .execute(...)
+jarvis\agent_chat\store.py:182: CALL .execute(...)
+jarvis\agent_chat\store.py:240: CALL .execute(...)
+jarvis\agent_chat\store.py:261: CALL .execute(...)
+jarvis\agent_chat\store.py:283: CALL .execute(...)
+jarvis\agent_chat\store.py:292: CALL .execute(...)
+jarvis\agent_chat\store.py:295: CALL .execute(...)
+jarvis\agent_chat\store.py:320: CALL .execute(...)
+jarvis\agent_chat\store.py:127: CALL .execute(...)
+jarvis\agent_chat\store.py:327: CALL .execute(...)
+jarvis\agent_chat\store.py:196: CALL .execute(...)
+jarvis\agent_chat\store.py:255: CALL .execute(...)
+jarvis\agent_chat\store.py:267: CALL .execute(...)
+jarvis\agent_chat\store.py:314: CALL .execute(...)
+jarvis\agent_chat\store.py:343: CALL .execute(...)
+jarvis\agent_chat\store.py:368: CALL .execute(...)
+jarvis\agent_chat\store.py:139: CALL .execute(...)
+jarvis\agent_chat\store.py:207: CALL .execute(...)
+jarvis\agent_chat\store.py:212: CALL .execute(...)
+jarvis\agent_chat\store.py:337: CALL .execute(...)
+jarvis\agentic_ide\agent_sessions.py:1155: CALL .execute(...)
+jarvis\agentic_ide\agent_sessions.py:599: CALL .execute(...)
+jarvis\artifacts\source_data.py:211: CALL .execute(...)
+jarvis\board\aggregator.py:480: CALL .execute(...)
+jarvis\board\aggregator.py:502: CALL .execute(...)
+jarvis\board\aggregator.py:576: CALL .execute(...)
+jarvis\board\aggregator.py:701: CALL .execute(...)
+jarvis\board\aggregator.py:722: CALL .execute(...)
+jarvis\board\aggregator.py:809: CALL .execute(...)
+jarvis\board\aggregator.py:318: CALL .execute(...)
+jarvis\board\aggregator.py:324: CALL .execute(...)
+jarvis\board\aggregator.py:582: CALL .execute(...)
+jarvis\board\aggregator.py:616: CALL .execute(...)
+jarvis\board\aggregator.py:630: CALL .execute(...)
+jarvis\board\aggregator.py:644: CALL .execute(...)
+jarvis\board\aggregator.py:658: CALL .execute(...)
+jarvis\board\aggregator.py:672: CALL .execute(...)
+jarvis\board\aggregator.py:686: CALL .execute(...)
+jarvis\board\aggregator.py:703: CALL .execute(...)
+jarvis\board\aggregator.py:275: CALL .execute(...)
+jarvis\board\aggregator.py:539: CALL .execute(...)
+jarvis\board\aggregator.py:805: CALL .execute(...)
+jarvis\board\evaluator.py:100: CALL .execute(...)
+jarvis\board\evaluator.py:313: CALL .execute(...)
+jarvis\board\evaluator.py:80: CALL .execute(...)
+jarvis\board\evaluator.py:134: CALL .execute(...)
+jarvis\board\evaluator.py:354: CALL .execute(...)
+jarvis\board\profile.py:101: CALL .execute(...)
+jarvis\board\profile.py:156: CALL .execute(...)
+jarvis\board\profile.py:467: CALL .execute(...)
+jarvis\board\profile.py:506: CALL .execute(...)
+jarvis\board\profile.py:511: CALL .execute(...)
+jarvis\board\profile.py:526: CALL .execute(...)
+jarvis\board\profile.py:113: CALL .execute(...)
+jarvis\board\profile.py:131: CALL .execute(...)
+jarvis\board\profile.py:175: CALL .execute(...)
+jarvis\board\scheduler.py:220: CALL .execute(...)
+jarvis\board\scheduler.py:210: CALL .execute(...)
+jarvis\board\store.py:392: CALL .execute(...)
+jarvis\board\store.py:369: CALL .execute(...)
+jarvis\board\store.py:66: CALL .execute(...)
+jarvis\board\store.py:86: CALL .execute(...)
+jarvis\board\store.py:106: CALL .execute(...)
+jarvis\board\store.py:175: CALL .execute(...)
+jarvis\board\store.py:226: CALL .execute(...)
+jarvis\board\store.py:302: CALL .execute(...)
+jarvis\board\store.py:331: CALL .execute(...)
+jarvis\board\store.py:264: CALL .execute(...)
+jarvis\board\store.py:269: CALL .execute(...)
+jarvis\board\sync.py:146: CALL .execute(...)
+jarvis\board\sync.py:173: CALL .execute(...)
+jarvis\brain\dispatcher.py:33: IMPORT ToolExecutor
+jarvis\brain\factory.py:909: IMPORT ToolExecutor
+jarvis\brain\factory.py:1585: IMPORT ToolExecutor
+jarvis\brain\factory.py:939: CONSTRUCT ToolExecutor(...)
+jarvis\brain\factory.py:1615: CONSTRUCT ToolExecutor(...)
+jarvis\brain\launcher.py:90: IMPORT ToolExecutor
+jarvis\brain\launcher.py:95: CONSTRUCT ToolExecutor(...)
+jarvis\brain\manager.py:88: IMPORT ToolExecutor
+jarvis\brain\manager.py:13109: IMPORT ToolExecutor
+jarvis\brain\manager.py:10305: CALL .execute(...)
+jarvis\brain\manager.py:10386: CALL .execute(...)
+jarvis\brain\manager.py:10444: CALL .execute(...)
+jarvis\brain\manager.py:5447: CALL .execute(...)
+jarvis\brain\manager.py:6563: CALL .execute(...)
+jarvis\brain\manager.py:7235: CALL .execute(...)
+jarvis\brain\manager.py:7299: CALL .execute(...)
+jarvis\brain\manager.py:13132: CONSTRUCT ToolExecutor(...)
+jarvis\brain\manager.py:9348: CALL .execute(...)
+jarvis\brain\manager.py:9745: CALL .execute(...)
+jarvis\brain\manager.py:10106: CALL .execute_confirmed(...)
+jarvis\brain\manager.py:9064: CALL .execute(...)
+jarvis\brain\router.py:43: IMPORT ToolExecutor
+jarvis\brain\tool_gateway.py:183: CALL .execute(...)
+jarvis\brain\tool_use_loop.py:44: IMPORT ToolExecutor
+jarvis\brain\tool_use_loop.py:1557: CALL .execute(...)
+jarvis\clis\usage_log.py:93: CALL .execute(...)
+jarvis\clis\usage_log.py:113: CALL .execute(...)
+jarvis\clis\usage_log.py:128: CALL .execute(...)
+jarvis\clis\usage_log.py:241: CALL .execute(...)
+jarvis\clis\usage_log.py:246: CALL .execute(...)
+jarvis\clis\usage_log.py:259: CALL .execute(...)
+jarvis\clis\usage_log.py:280: CALL .execute(...)
+jarvis\clis\usage_log.py:284: CALL .execute(...)
+jarvis\clis\usage_log.py:285: CALL .execute(...)
+jarvis\clis\usage_log.py:296: CALL .execute(...)
+jarvis\clis\usage_log.py:297: CALL .execute(...)
+jarvis\clis\usage_log.py:298: CALL .execute(...)
+jarvis\clis\usage_log.py:164: CALL .execute(...)
+jarvis\clis\usage_log.py:182: CALL .execute(...)
+jarvis\clis\usage_log.py:198: CALL .execute(...)
+jarvis\clis\usage_log.py:211: CALL .execute(...)
+jarvis\clis\usage_log.py:219: CALL .execute(...)
+jarvis\clis\usage_log.py:225: CALL .execute(...)
+jarvis\clis\usage_log.py:194: CALL .execute(...)
+jarvis\control\cost.py:260: CALL .execute(...)
+jarvis\control\cost.py:246: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1456: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1617: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1618: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1646: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1650: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1654: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1668: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1754: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1882: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1926: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:2055: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:2087: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1623: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1643: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:2061: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:2083: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1378: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1674: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1762: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1370: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1679: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1973: CALL .execute(...)
+jarvis\costs\cli_usage_index.py:1620: CALL .execute(...)
+jarvis\costs\ledger.py:284: CALL .execute(...)
+jarvis\costs\ledger.py:207: CALL .execute(...)
+jarvis\costs\ledger.py:208: CALL .execute(...)
+jarvis\costs\ledger.py:185: CALL .execute(...)
+jarvis\costs\sources.py:188: CALL .execute(...)
+jarvis\costs\sources.py:355: CALL .execute(...)
+jarvis\costs\sources.py:373: CALL .execute(...)
+jarvis\costs\sources.py:466: CALL .execute(...)
+jarvis\costs\sources.py:480: CALL .execute(...)
+jarvis\costs\sources.py:560: CALL .execute(...)
+jarvis\costs\sources.py:135: CALL .execute(...)
+jarvis\costs\sources.py:198: CALL .execute(...)
+jarvis\costs\sources.py:341: CALL .execute(...)
+jarvis\costs\sources.py:463: CALL .execute(...)
+jarvis\cu\engine.py:420: CALL .execute(...)
+jarvis\docs\search.py:79: CALL .execute(...)
+jarvis\docs\search.py:228: CALL .execute(...)
+jarvis\docs\search.py:76: CALL .execute(...)
+jarvis\docs\search.py:78: CALL .execute(...)
+jarvis\docs\search.py:115: CALL .execute(...)
+jarvis\docs\search.py:118: CALL .execute(...)
+jarvis\docs\search.py:129: CALL .execute(...)
+jarvis\docs\search.py:238: CALL .execute(...)
+jarvis\docs\search.py:240: CALL .execute(...)
+jarvis\docs\search.py:282: CALL .execute(...)
+jarvis\docs\search.py:202: CALL .execute(...)
+jarvis\friends\messages.py:60: CALL .execute(...)
+jarvis\friends\messages.py:85: CALL .execute(...)
+jarvis\friends\messages.py:107: CALL .execute(...)
+jarvis\friends\peer.py:123: CALL .execute(...)
+jarvis\friends\peer.py:153: CALL .execute(...)
+jarvis\friends\peer.py:163: CALL .execute(...)
+jarvis\friends\peer.py:173: CALL .execute(...)
+jarvis\friends\peer.py:182: CALL .execute(...)
+jarvis\friends\peer.py:202: CALL .execute(...)
+jarvis\friends\peer.py:209: CALL .execute(...)
+jarvis\friends\peer.py:218: CALL .execute(...)
+jarvis\friends\peer.py:196: CALL .execute(...)
+jarvis\friends\registry.py:135: CALL .execute(...)
+jarvis\friends\registry.py:152: CALL .execute(...)
+jarvis\friends\registry.py:169: CALL .execute(...)
+jarvis\friends\registry.py:187: CALL .execute(...)
+jarvis\friends\registry.py:192: CALL .execute(...)
+jarvis\friends\registry.py:195: CALL .execute(...)
+jarvis\friends\registry.py:200: CALL .execute(...)
+jarvis\friends\registry.py:203: CALL .execute(...)
+jarvis\friends\registry.py:211: CALL .execute(...)
+jarvis\friends\registry.py:222: CALL .execute(...)
+jarvis\friends\registry.py:240: CALL .execute(...)
+jarvis\friends\registry.py:248: CALL .execute(...)
+jarvis\friends\registry.py:261: CALL .execute(...)
+jarvis\friends\registry.py:284: CALL .execute(...)
+jarvis\friends\registry.py:336: CALL .execute(...)
+jarvis\friends\registry.py:107: CALL .execute(...)
+jarvis\friends\registry.py:218: CALL .execute(...)
+jarvis\harness\action_registry.py:230: CALL .execute(...)
+jarvis\harness\action_registry.py:266: CALL .execute(...)
+jarvis\harness\action_registry.py:272: CALL .execute(...)
+jarvis\harness\screenshot_only_loop.py:3195: CALL .execute(...)
+jarvis\harness\screenshot_only_loop.py:3546: CALL .execute(...)
+jarvis\harness\screenshot_only_loop.py:3593: CALL .execute(...)
+jarvis\harness\screenshot_only_loop.py:3615: CALL .execute(...)
+jarvis\harness\screenshot_only_loop.py:3669: CALL .execute(...)
+jarvis\harness\screenshot_only_loop.py:3739: CALL .execute(...)
+jarvis\harness\screenshot_only_loop.py:3700: CALL .execute(...)
+jarvis\harness\screenshot_only_loop.py:3769: CALL .execute(...)
+jarvis\harness\screenshot_only_loop.py:3531: CALL .execute(...)
+jarvis\harness\screenshot_only_loop_june13.py:1711: CALL .execute(...)
+jarvis\harness\screenshot_only_loop_june13.py:1884: CALL .execute(...)
+jarvis\harness\screenshot_only_loop_june13.py:1910: CALL .execute(...)
+jarvis\harness\screenshot_only_loop_june13.py:1932: CALL .execute(...)
+jarvis\harness\screenshot_only_loop_june13.py:1976: CALL .execute(...)
+jarvis\harness\screenshot_only_loop_june13.py:1999: CALL .execute(...)
+jarvis\harness\screenshot_only_loop_stable.py:2777: CALL .execute(...)
+jarvis\harness\screenshot_only_loop_stable.py:3115: CALL .execute(...)
+jarvis\harness\screenshot_only_loop_stable.py:3141: CALL .execute(...)
+jarvis\harness\screenshot_only_loop_stable.py:3163: CALL .execute(...)
+jarvis\harness\screenshot_only_loop_stable.py:3207: CALL .execute(...)
+jarvis\harness\screenshot_only_loop_stable.py:3254: CALL .execute(...)
+jarvis\harness\screenshot_only_loop_stable.py:3100: CALL .execute(...)
+jarvis\live\native.py:303: CALL .execute(...)
+jarvis\live\session.py:517: CALL .execute(...)
+jarvis\live\state.py:71: CALL .execute(...)
+jarvis\live\state.py:79: CALL .execute(...)
+jarvis\live\state.py:104: CALL .execute(...)
+jarvis\live\state.py:117: CALL .execute(...)
+jarvis\live\state.py:54: CALL .execute(...)
+jarvis\live\state.py:88: CALL .execute(...)
+jarvis\live\state.py:124: CALL .execute(...)
+jarvis\live\state.py:135: CALL .execute(...)
+jarvis\live\tools.py:265: CALL .execute(...)
+jarvis\live\tools.py:224: CALL .execute_confirmed(...)
+jarvis\live\tools.py:252: CALL .execute(...)
+jarvis\live\tools.py:222: CALL .execute_confirmed(...)
+jarvis\mcp\jarvis_tools_server.py:264: CALL .execute(...)
+jarvis\memory\migration_runner.py:93: CALL .execute(...)
+jarvis\memory\migration_runner.py:120: CALL .execute(...)
+jarvis\memory\migration_runner.py:134: CALL .execute(...)
+jarvis\memory\migration_runner.py:158: CALL .execute(...)
+jarvis\memory\recall.py:128: CALL .execute(...)
+jarvis\memory\recall.py:175: CALL .execute(...)
+jarvis\memory\recall.py:201: CALL .execute(...)
+jarvis\memory\recall.py:209: CALL .execute(...)
+jarvis\memory\recall.py:223: CALL .execute(...)
+jarvis\memory\recall.py:236: CALL .execute(...)
+jarvis\memory\recall.py:261: CALL .execute(...)
+jarvis\memory\recall.py:275: CALL .execute(...)
+jarvis\memory\recall.py:302: CALL .execute(...)
+jarvis\memory\recall.py:334: CALL .execute(...)
+jarvis\memory\recall.py:367: CALL .execute(...)
+jarvis\memory\recall.py:406: CALL .execute(...)
+jarvis\memory\wiki\fts_index.py:160: CALL .execute(...)
+jarvis\memory\wiki\fts_index.py:214: CALL .execute(...)
+jarvis\memory\wiki\fts_index.py:313: CALL .execute(...)
+jarvis\memory\wiki\fts_index.py:433: CALL .execute(...)
+jarvis\memory\wiki\fts_index.py:434: CALL .execute(...)
+jarvis\memory\wiki\fts_index.py:228: CALL .execute(...)
+jarvis\memory\wiki\fts_index.py:286: CALL .execute(...)
+jarvis\memory\wiki\health.py:167: CALL .execute(...)
+jarvis\memory\wiki\journal.py:159: CALL .execute(...)
+jarvis\memory\wiki\journal.py:160: CALL .execute(...)
+jarvis\memory\wiki\journal.py:309: CALL .execute(...)
+jarvis\memory\wiki\journal.py:323: CALL .execute(...)
+jarvis\memory\wiki\journal.py:331: CALL .execute(...)
+jarvis\memory\wiki\journal.py:342: CALL .execute(...)
+jarvis\memory\wiki\journal.py:462: CALL .execute(...)
+jarvis\memory\wiki\journal.py:531: CALL .execute(...)
+jarvis\memory\wiki\journal.py:179: CALL .execute(...)
+jarvis\memory\wiki\journal.py:275: CALL .execute(...)
+jarvis\memory\wiki\journal.py:348: CALL .execute(...)
+jarvis\memory\wiki\journal.py:396: CALL .execute(...)
+jarvis\memory\wiki\journal.py:403: CALL .execute(...)
+jarvis\memory\wiki\journal.py:560: CALL .execute(...)
+jarvis\memory\wiki\journal.py:585: CALL .execute(...)
+jarvis\memory\wiki\journal.py:650: CALL .execute(...)
+jarvis\memory\wiki\journal.py:704: CALL .execute(...)
+jarvis\memory\wiki\journal.py:717: CALL .execute(...)
+jarvis\memory\wiki\journal.py:729: CALL .execute(...)
+jarvis\memory\wiki\journal.py:174: CALL .execute(...)
+jarvis\memory\wiki\search.py:248: CALL .execute(...)
+jarvis\memory\wiki\search.py:187: CALL .execute(...)
+jarvis\missions\event_store.py:48: CALL .execute(...)
+jarvis\missions\event_store.py:49: CALL .execute(...)
+jarvis\missions\event_store.py:50: CALL .execute(...)
+jarvis\missions\event_store.py:51: CALL .execute(...)
+jarvis\missions\event_store.py:66: CALL .execute(...)
+jarvis\missions\event_store.py:115: CALL .execute(...)
+jarvis\missions\event_store.py:149: CALL .execute(...)
+jarvis\missions\event_store.py:165: CALL .execute(...)
+jarvis\missions\event_store.py:199: CALL .execute(...)
+jarvis\missions\event_store.py:232: CALL .execute(...)
+jarvis\missions\event_store.py:256: CALL .execute(...)
+jarvis\missions\event_store.py:290: CALL .execute(...)
+jarvis\missions\event_store.py:312: CALL .execute(...)
+jarvis\missions\event_store.py:340: CALL .execute(...)
+jarvis\missions\event_store.py:362: CALL .execute(...)
+jarvis\missions\event_store.py:378: CALL .execute(...)
+jarvis\missions\event_store.py:385: CALL .execute(...)
+jarvis\missions\event_store.py:394: CALL .execute(...)
+jarvis\missions\event_store.py:72: CALL .execute(...)
+jarvis\missions\event_store.py:77: CALL .execute(...)
+jarvis\missions\event_store.py:82: CALL .execute(...)
+jarvis\missions\manager.py:223: CALL .execute(...)
+jarvis\missions\workers\api_agent_worker.py:524: CALL .execute(...)
+jarvis\missions\workers\worker_tool_broker.py:511: CALL .execute(...)
+jarvis\missions\workers\worker_tool_broker.py:629: CALL .execute(...)
+jarvis\missions\workers\worker_tool_broker.py:380: CALL .execute(...)
+jarvis\plugins\tool\computer_use_tool.py:221: CALL .execute(...)
+jarvis\plugins\tool\computer_use_tool.py:277: CALL .execute(...)
+jarvis\plugins\tool\dispatch_to_admin.py:104: CALL .execute(...)
+jarvis\plugins\tool\message_agent.py:36: CALL .execute(...)
+jarvis\realtime\session.py:12285: CALL .execute(...)
+jarvis\realtime\tools.py:946: CALL .execute(...)
+jarvis\realtime\tools.py:969: CALL .execute_confirmed(...)
+jarvis\realtime\tools.py:931: CALL .execute(...)
+jarvis\realtime\tools.py:960: CALL .execute_confirmed(...)
+jarvis\safety\__init__.py:16: IMPORT ToolExecutor
+jarvis\safety\__init__.py:50: IMPORT ToolExecutor
+jarvis\safety\tool_executor.py:513: CALL .execute(...)
+jarvis\safety\tool_executor.py:576: CALL .execute(...)
+jarvis\sessions\store.py:111: CALL .execute(...)
+jarvis\sessions\store.py:136: CALL .execute(...)
+jarvis\sessions\store.py:67: CALL .execute(...)
+jarvis\sessions\store.py:68: CALL .execute(...)
+jarvis\sessions\store.py:69: CALL .execute(...)
+jarvis\sessions\store.py:70: CALL .execute(...)
+jarvis\sessions\store.py:100: CALL .execute(...)
+jarvis\sessions\store.py:139: CALL .execute(...)
+jarvis\sessions\store.py:144: CALL .execute(...)
+jarvis\sessions\store.py:149: CALL .execute(...)
+jarvis\sessions\store.py:155: CALL .execute(...)
+jarvis\sessions\store.py:160: CALL .execute(...)
+jarvis\sessions\store.py:166: CALL .execute(...)
+jarvis\sessions\store.py:178: CALL .execute(...)
+jarvis\sessions\store.py:214: CALL .execute(...)
+jarvis\sessions\store.py:239: CALL .execute(...)
+jarvis\sessions\store.py:258: CALL .execute(...)
+jarvis\sessions\store.py:293: CALL .execute(...)
+jarvis\sessions\store.py:330: CALL .execute(...)
+jarvis\sessions\store.py:393: CALL .execute(...)
+jarvis\sessions\store.py:414: CALL .execute(...)
+jarvis\sessions\store.py:433: CALL .execute(...)
+jarvis\sessions\store.py:517: CALL .execute(...)
+jarvis\sessions\store.py:565: CALL .execute(...)
+jarvis\sessions\store.py:575: CALL .execute(...)
+jarvis\sessions\store.py:598: CALL .execute(...)
+jarvis\sessions\store.py:613: CALL .execute(...)
+jarvis\sessions\store.py:678: CALL .execute(...)
+jarvis\sessions\store.py:700: CALL .execute(...)
+jarvis\sessions\store.py:704: CALL .execute(...)
+jarvis\sessions\store.py:783: CALL .execute(...)
+jarvis\sessions\store.py:660: CALL .execute(...)
+jarvis\sessions\store.py:723: CALL .execute(...)
+jarvis\sessions\store.py:739: CALL .execute(...)
+jarvis\sessions\store.py:764: CALL .execute(...)
+jarvis\sessions\store.py:774: CALL .execute(...)
+jarvis\sessions\store.py:76: CALL .execute(...)
+jarvis\sessions\store.py:97: CALL .execute(...)
+jarvis\skills\runner.py:396: CALL .execute(...)
+jarvis\society\browser\bridge.py:247: CALL .execute(...)
+jarvis\society\conversation.py:51: CALL .execute(...)
+jarvis\society\conversation.py:57: CALL .execute(...)
+jarvis\society\conversation.py:134: CALL .execute(...)
+jarvis\society\conversation.py:151: CALL .execute(...)
+jarvis\society\conversation.py:176: CALL .execute(...)
+jarvis\society\conversation.py:74: CALL .execute(...)
+jarvis\society\conversation.py:79: CALL .execute(...)
+jarvis\society\conversation.py:117: CALL .execute(...)
+jarvis\society\conversation.py:125: CALL .execute(...)
+jarvis\society\conversation.py:163: CALL .execute(...)
+jarvis\society\conversation.py:91: CALL .execute(...)
+jarvis\society\conversation.py:99: CALL .execute(...)
+jarvis\society\learning.py:379: CALL .execute(...)
+jarvis\society\review.py:288: CALL .execute(...)
+jarvis\society\store.py:115: CALL .execute(...)
+jarvis\society\store.py:151: CALL .execute(...)
+jarvis\society\store.py:165: CALL .execute(...)
+jarvis\society\store.py:168: CALL .execute(...)
+jarvis\society\store.py:219: CALL .execute(...)
+jarvis\society\store.py:225: CALL .execute(...)
+jarvis\society\store.py:233: CALL .execute(...)
+jarvis\society\store.py:253: CALL .execute(...)
+jarvis\society\store.py:282: CALL .execute(...)
+jarvis\society\store.py:289: CALL .execute(...)
+jarvis\society\store.py:295: CALL .execute(...)
+jarvis\society\store.py:305: CALL .execute(...)
+jarvis\society\store.py:316: CALL .execute(...)
+jarvis\society\store.py:328: CALL .execute(...)
+jarvis\society\store.py:339: CALL .execute(...)
+jarvis\society\store.py:351: CALL .execute(...)
+jarvis\society\store.py:365: CALL .execute(...)
+jarvis\society\store.py:375: CALL .execute(...)
+jarvis\society\store.py:381: CALL .execute(...)
+jarvis\society\store.py:389: CALL .execute(...)
+jarvis\society\store.py:408: CALL .execute(...)
+jarvis\society\store.py:432: CALL .execute(...)
+jarvis\society\store.py:443: CALL .execute(...)
+jarvis\society\store.py:453: CALL .execute(...)
+jarvis\society\store.py:462: CALL .execute(...)
+jarvis\society\store.py:475: CALL .execute(...)
+jarvis\society\store.py:485: CALL .execute(...)
+jarvis\society\store.py:494: CALL .execute(...)
+jarvis\society\store.py:501: CALL .execute(...)
+jarvis\society\store.py:523: CALL .execute(...)
+jarvis\society\store.py:532: CALL .execute(...)
+jarvis\society\store.py:542: CALL .execute(...)
+jarvis\society\store.py:560: CALL .execute(...)
+jarvis\society\store.py:575: CALL .execute(...)
+jarvis\society\store.py:584: CALL .execute(...)
+jarvis\society\store.py:593: CALL .execute(...)
+jarvis\society\store.py:602: CALL .execute(...)
+jarvis\society\store.py:629: CALL .execute(...)
+jarvis\society\store.py:658: CALL .execute(...)
+jarvis\society\store.py:667: CALL .execute(...)
+jarvis\society\store.py:97: CALL .execute(...)
+jarvis\society\store.py:98: CALL .execute(...)
+jarvis\society\store.py:99: CALL .execute(...)
+jarvis\society\store.py:100: CALL .execute(...)
+jarvis\society\store.py:122: CALL .execute(...)
+jarvis\society\store.py:127: CALL .execute(...)
+jarvis\society\store.py:133: CALL .execute(...)
+jarvis\society\store.py:170: CALL .execute(...)
+jarvis\society\store.py:171: CALL .execute(...)
+jarvis\society\store.py:172: CALL .execute(...)
+jarvis\society\store.py:180: CALL .execute(...)
+jarvis\society\store.py:181: CALL .execute(...)
+jarvis\society\store.py:182: CALL .execute(...)
+jarvis\society\store.py:183: CALL .execute(...)
+jarvis\society\store.py:186: CALL .execute(...)
+jarvis\society\store.py:191: CALL .execute(...)
+jarvis\society\store.py:198: CALL .execute(...)
+jarvis\society\store.py:509: CALL .execute(...)
+jarvis\society\store.py:511: CALL .execute(...)
+jarvis\society\store.py:614: CALL .execute(...)
+jarvis\society\store.py:619: CALL .execute(...)
+jarvis\society\store.py:637: CALL .execute(...)
+jarvis\society\store.py:188: CALL .execute(...)
+jarvis\society\surface.py:405: CALL .execute(...)
+jarvis\society\surface.py:479: CALL .execute(...)
+jarvis\state\chat_store.py:114: CALL .execute(...)
+jarvis\state\chat_store.py:175: CALL .execute(...)
+jarvis\state\chat_store.py:176: CALL .execute(...)
+jarvis\state\chat_store.py:177: CALL .execute(...)
+jarvis\state\chat_store.py:358: CALL .execute(...)
+jarvis\state\chat_store.py:364: CALL .execute(...)
+jarvis\state\chat_store.py:394: CALL .execute(...)
+jarvis\state\chat_store.py:410: CALL .execute(...)
+jarvis\state\chat_store.py:420: CALL .execute(...)
+jarvis\state\chat_store.py:112: CALL .execute(...)
+jarvis\state\chat_store.py:174: CALL .execute(...)
+jarvis\state\chat_store.py:297: CALL .execute(...)
+jarvis\state\chat_store.py:205: CALL .execute(...)
+jarvis\state\chat_store.py:253: CALL .execute(...)
+jarvis\state\chat_store.py:260: CALL .execute(...)
+jarvis\state\chat_store.py:292: CALL .execute(...)
+jarvis\state\chat_store.py:323: CALL .execute(...)
+jarvis\state\chat_store.py:375: CALL .execute(...)
+jarvis\state\chat_store.py:370: CALL .execute(...)
+jarvis\tasks\hook_inbox.py:72: CALL .execute(...)
+jarvis\tasks\hook_inbox.py:138: CALL .execute(...)
+jarvis\tasks\hook_inbox.py:145: CALL .execute(...)
+jarvis\tasks\hook_inbox.py:163: CALL .execute(...)
+jarvis\tasks\hook_inbox.py:171: CALL .execute(...)
+jarvis\tasks\hook_inbox.py:175: CALL .execute(...)
+jarvis\tasks\hook_inbox.py:119: CALL .execute(...)
+jarvis\tasks\hook_inbox.py:128: CALL .execute(...)
+jarvis\tasks\runner.py:702: CALL .execute(...)
+jarvis\tasks\source_store.py:23: CALL .execute(...)
+jarvis\tasks\source_store.py:30: CALL .execute(...)
+jarvis\tasks\source_store.py:39: CALL .execute(...)
+jarvis\tasks\store.py:88: CALL .execute(...)
+jarvis\tasks\store.py:89: CALL .execute(...)
+jarvis\tasks\store.py:90: CALL .execute(...)
+jarvis\tasks\store.py:100: CALL .execute(...)
+jarvis\tasks\store.py:171: CALL .execute(...)
+jarvis\tasks\store.py:181: CALL .execute(...)
+jarvis\tasks\store.py:193: CALL .execute(...)
+jarvis\tasks\store.py:224: CALL .execute(...)
+jarvis\tasks\store.py:230: CALL .execute(...)
+jarvis\tasks\store.py:314: CALL .execute(...)
+jarvis\tasks\store.py:381: CALL .execute(...)
+jarvis\tasks\store.py:396: CALL .execute(...)
+jarvis\tasks\store.py:403: CALL .execute(...)
+jarvis\tasks\store.py:440: CALL .execute(...)
+jarvis\tasks\store.py:448: CALL .execute(...)
+jarvis\tasks\store.py:455: CALL .execute(...)
+jarvis\tasks\store.py:500: CALL .execute(...)
+jarvis\tasks\store.py:515: CALL .execute(...)
+jarvis\tasks\store.py:525: CALL .execute(...)
+jarvis\tasks\store.py:542: CALL .execute(...)
+jarvis\tasks\store.py:103: CALL .execute(...)
+jarvis\tasks\store.py:195: CALL .execute(...)
+jarvis\tasks\store.py:196: CALL .execute(...)
+jarvis\tasks\store.py:197: CALL .execute(...)
+jarvis\tasks\store.py:203: CALL .execute(...)
+jarvis\tasks\store.py:204: CALL .execute(...)
+jarvis\tasks\store.py:205: CALL .execute(...)
+jarvis\tasks\store.py:210: CALL .execute(...)
+jarvis\tasks\store.py:207: CALL .execute(...)
+jarvis\ui\web\agent_chat_routes.py:119: CALL .execute(...)
+jarvis\ui\web\friends_routes.py:230: CALL .execute(...)
+jarvis\ui\web\missions_routes.py:187: CALL .execute(...)
+jarvis\ui\web\missions_routes.py:222: CALL .execute(...)
+jarvis\ui\web\outputs_routes.py:332: CALL .execute(...)
+jarvis\ui\web\outputs_routes.py:446: CALL .execute(...)
+jarvis\ui\web\outputs_routes.py:284: CALL .execute(...)
+jarvis\ui\web\wiki_routes.py:1242: CALL .execute(...)
+jarvis\ui\web\wiki_routes.py:1257: CALL .execute(...)
+jarvis\ui\web\wiki_routes.py:1293: CALL .execute(...)
+jarvis\ui\web\wiki_routes.py:1085: CALL .execute(...)
+jarvis\ui\web\wiki_routes.py:1237: CALL .execute(...)
+jarvis\workflows\runner.py:161: CALL .execute(...)
+jarvis\workflows\runner.py:560: CALL .execute(...)
+jarvis\workflows\store.py:40: CALL .execute(...)
+jarvis\workflows\store.py:41: CALL .execute(...)
+jarvis\workflows\store.py:42: CALL .execute(...)
+jarvis\workflows\store.py:78: CALL .execute(...)
+jarvis\workflows\store.py:108: CALL .execute(...)
+jarvis\workflows\store.py:125: CALL .execute(...)
+jarvis\workflows\store.py:134: CALL .execute(...)
+jarvis\workflows\store.py:141: CALL .execute(...)
+jarvis\workflows\store.py:150: CALL .execute(...)
+jarvis\workflows\store.py:157: CALL .execute(...)
+jarvis\workflows\store.py:177: CALL .execute(...)
+jarvis\workflows\store.py:237: CALL .execute(...)
+jarvis\workflows\store.py:280: CALL .execute(...)
+jarvis\workflows\store.py:286: CALL .execute(...)
+jarvis\workflows\store.py:309: CALL .execute(...)
+jarvis\workflows\store.py:328: CALL .execute(...)
+jarvis\workflows\store.py:344: CALL .execute(...)
+jarvis\workflows\store.py:203: CALL .execute(...)
+jarvis\workflows\store.py:212: CALL .execute(...)
+jarvis\workflows\store.py:264: CALL .execute(...)
+jarvis\workflows\store.py:269: CALL .execute(...)
+
+3. VIKI INTEGRATION REFERENCES INSIDE JARVIS
+------------------------------------------------------------------------
+jarvis\brain\dispatcher.py:127:         viki_task_context: "TaskContext | None" = None,
+jarvis\brain\dispatcher.py:160:             viki_gate = effective_tool_context.get("_viki_brain_tool_gate")
+jarvis\brain\dispatcher.py:162:                 if viki_task_context is None:
+jarvis\brain\dispatcher.py:166:                 effective_tool_context["_viki_task_context"] = viki_task_context
+jarvis\brain\dispatcher.py:167:             elif viki_task_context is not None:
+jarvis\brain\dispatcher.py:169:                     "viki_task_context supplied without a VIKI brain tool gate"
+jarvis\brain\manager.py:3692:             tool_context["_viki_brain_tool_gate"] = viki_runtime.brain_gate
+jarvis\brain\manager.py:12111:                     viki_task_context=(
+jarvis\brain\manager.py:13448:                     viki_task_context=(
+jarvis\brain\tool_use_loop.py:651:         self._viki_brain_gate = self._tool_context.get("_viki_brain_tool_gate")
+jarvis\brain\tool_use_loop.py:652:         self._viki_task_context = self._tool_context.get("_viki_task_context")
+jarvis\brain\tool_use_loop.py:653:         if (self._viki_brain_gate is None) != (self._viki_task_context is None):
+jarvis\brain\tool_use_loop.py:655:                 "VIKI tool gate requires both _viki_brain_tool_gate and "
+jarvis\brain\tool_use_loop.py:656:                 "_viki_task_context"
+jarvis\brain\tool_use_loop.py:707:                     self._viki_task_context,
+jarvis\brain\tool_use_loop.py:725:                 self._viki_task_context,
+
+4. INTEGRATION AUDIT INTERPRETATION
+------------------------------------------------------------------------
+This file is an inventory, not yet a proof of VIKI coverage.
+Every actual execution-capable path must be classified as:
+  A = VIKI-gated
+  B = provably unreachable while VIKI is enabled
+  C = bypass / requires remediation
+  D = false positive / non-execution reference
+

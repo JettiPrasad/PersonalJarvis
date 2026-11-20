@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from jarvis.viki.integration.legacy_guard import (
+    VIKI_LEGACY_EXECUTION_BLOCKED,
+    viki_enabled,
+)
+
 import asyncio
 import hashlib
 import json
@@ -942,6 +947,8 @@ class RealtimeToolBridge:
                     },
                 ),
             )
+        if viki_enabled():
+            raise RuntimeError(VIKI_LEGACY_EXECUTION_BLOCKED)
         tool = self._tools[name]
         return await self._executor.execute(
             tool,
@@ -966,6 +973,8 @@ class RealtimeToolBridge:
                     config_snapshot={"output_language": self._language},
                 ),
             )
+        if viki_enabled():
+            raise RuntimeError(VIKI_LEGACY_EXECUTION_BLOCKED)
         return await self._executor.execute_confirmed(
             trace_id,
             user_utterance=self._last_user_text,

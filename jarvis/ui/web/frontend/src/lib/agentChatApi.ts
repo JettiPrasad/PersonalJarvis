@@ -66,6 +66,7 @@ export interface AgentChatCatalog {
   providers: AgentChatProvider[];
   default_cwd: string;
   shell: string;
+  provider_lock?: { provider: string; model: string };
 }
 
 /**
@@ -361,6 +362,7 @@ export async function sendAgentChatMessage(
   text: string,
   attachments: ChatAttachment[] = [],
   toolChoices: string[] = [],
+  thinkingEnabled = false,
 ): Promise<{ turn_id: string }> {
   return json(
     await fetch(`/api/agent-chat/sessions/${encodeURIComponent(sessionId)}/messages`, {
@@ -369,6 +371,7 @@ export async function sendAgentChatMessage(
       body: JSON.stringify({
         text,
         attachments,
+        thinking_enabled: thinkingEnabled,
         ...(toolChoices.length ? { tool_choices: toolChoices } : {}),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       }),

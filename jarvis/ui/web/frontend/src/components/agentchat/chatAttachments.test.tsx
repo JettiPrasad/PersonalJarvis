@@ -67,6 +67,7 @@ function seed(overrides: Record<string, unknown> = {}) {
       provider: "claude-api",
       model: "",
       effort: "high",
+      thinkingEnabled: false,
       permissionMode: "default",
       buildMode: "default",
       cwd: "C:\\work",

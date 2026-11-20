@@ -64,6 +64,15 @@ def test_write_requires_confirmation() -> None:
     assert token is not None
 
 
+def test_descriptor_carries_explicit_family_and_policy_metadata() -> None:
+    registry = build_default_registry()
+    descriptor = registry.get(CapabilityName.FILESYSTEM_SEARCH)
+    assert descriptor.family == "filesystem"
+    assert descriptor.policy_category == "read_only"
+    assert descriptor.executor == "filesystem.search"
+    assert descriptor.default_decision.value == "allow"
+
+
 def test_argument_mutation_cannot_reuse_token() -> None:
     engine = PolicyEngine(build_default_registry())
     original = ReadFileArgs(path="a.txt")

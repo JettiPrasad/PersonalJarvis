@@ -37,6 +37,10 @@ const MOTION: Record<VoiceState, { animate: TargetAndTransition; duration: numbe
     animate: { scale: [1, 1.012, 1], filter: ["brightness(1)", "brightness(1.04)", "brightness(1)"] },
     duration: 6.5,
   },
+  waking: {
+    animate: { scale: [1, 1.006, 1], filter: ["brightness(0.94)", "brightness(1.02)", "brightness(0.94)"] },
+    duration: 1.4,
+  },
   connecting: {
     animate: { scale: [1, 1.006, 1], filter: ["brightness(0.94)", "brightness(1.02)", "brightness(0.94)"] },
     duration: 1.4,
@@ -45,9 +49,25 @@ const MOTION: Record<VoiceState, { animate: TargetAndTransition; duration: numbe
     animate: { scale: [1, 1.006, 1], filter: ["brightness(1)", "brightness(1.03)", "brightness(1)"] },
     duration: 2.2,
   },
+  transcribing: {
+    animate: { scale: [1, 1.006, 1], filter: ["brightness(1)", "brightness(1.03)", "brightness(1)"] },
+    duration: 1.8,
+  },
+  routing: {
+    animate: { scale: [1, 1.006, 1], filter: ["brightness(1)", "brightness(1.03)", "brightness(1)"] },
+    duration: 1.8,
+  },
   thinking: {
     animate: { scale: [1, 1.006, 1], filter: ["brightness(1)", "brightness(1.03)", "brightness(1)"] },
     duration: 1.8,
+  },
+  acting: {
+    animate: { scale: [1, 1.006, 1], filter: ["brightness(1)", "brightness(1.03)", "brightness(1)"] },
+    duration: 1.6,
+  },
+  confirmation_required: {
+    animate: { scale: [1, 1.006, 1], filter: ["brightness(0.94)", "brightness(1.02)", "brightness(0.94)"] },
+    duration: 1.4,
   },
   speaking: {
     animate: { scale: [1, 1.006, 1], filter: ["brightness(1)", "brightness(1.03)", "brightness(1)"] },

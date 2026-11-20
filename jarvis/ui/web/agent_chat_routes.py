@@ -45,7 +45,7 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 from jarvis.agent_chat import attachments as chat_attachments
 from jarvis.agent_chat import runner_cli, typeahead
@@ -160,6 +160,7 @@ class MessageBody(BaseModel):
     #: message; the wire shape of ``drop_analysis.DropAnalysis``.
     attachments: list[dict[str, Any]] = Field(default_factory=list)
     tool_choices: list[str] = Field(default_factory=list, max_length=24)
+    thinking_enabled: StrictBool = False
 
 
 class ApprovalBody(BaseModel):
@@ -285,11 +286,15 @@ async def get_catalog(request: Request, surface: SurfaceName = "agent") -> dict[
         # to a seat that would read it as plain text.
         d["typeahead"] = list(typeahead.triggers_for(runner, surface))
         rows.append(d)
-    return {
+    result = {
         "providers": rows,
         "default_cwd": svc.default_cwd(surface),
         "shell": shell_label(),
     }
+    provider_lock = svc.viki_provider_lock(surface)
+    if provider_lock is not None:
+        result["provider_lock"] = provider_lock
+    return result
 
 
 # ----------------------------------------------------------- typeahead
@@ -769,7 +774,11 @@ async def post_message(session_id: str, body: MessageBody, request: Request) -> 
     token = client_timezone.set(body.timezone)
     try:
         turn_id = await svc.send(
-            session_id, body.text, body.attachments, tool_choices=body.tool_choices
+            session_id,
+            body.text,
+            body.attachments,
+            tool_choices=body.tool_choices,
+            thinking_enabled=body.thinking_enabled,
         )
     except NoSuchSession as exc:
         raise HTTPException(status_code=404, detail="session not found") from exc

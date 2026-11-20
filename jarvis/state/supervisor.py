@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 class SupervisorState(str, Enum):
     IDLE = "IDLE"
+    WAKING = "WAKING"
     # A realtime transport is negotiating: the call has been accepted but the
     # provider has not taken a single audio frame yet. Without this state the
     # machine had nowhere to go during a handshake, ``set_state("CONNECTING")``
@@ -26,7 +27,11 @@ class SupervisorState(str, Enum):
     # rendered this state — only the state machine did not have it.
     CONNECTING = "CONNECTING"
     LISTENING = "LISTENING"
+    TRANSCRIBING = "TRANSCRIBING"
+    ROUTING = "ROUTING"
     THINKING = "THINKING"
+    ACTING = "ACTING"
+    CONFIRMATION_REQUIRED = "CONFIRMATION_REQUIRED"
     SPEAKING = "SPEAKING"
     ERROR = "ERROR"
     PAUSED = "PAUSED"

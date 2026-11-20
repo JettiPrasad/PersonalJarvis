@@ -1,0 +1,5 @@
+﻿
+jarvis\live\tools.py:51:class LiveTools:
+jarvis\live\tools.py:122:    async def execute(self, call_id: str, name: str, args: dict, revision: int) -> dict:
+
+

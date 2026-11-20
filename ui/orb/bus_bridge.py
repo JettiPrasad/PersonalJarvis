@@ -171,7 +171,18 @@ _USER_SIDE_BUBBLE_STATES = frozenset(
 # it stays hidden until a genuine new ``VoiceSessionStarted`` (the user calls
 # "Hey Jarvis" again). See ``_on_session_ended`` / ``_on_session_started`` and
 # the guard at the top of ``_on_state``.
-_ACTIVE_VOICE_STATES = frozenset({"LISTENING", "THINKING", "SPEAKING"})
+_ACTIVE_VOICE_STATES = frozenset({
+    "WAKING", "LISTENING", "TRANSCRIBING", "ROUTING", "THINKING",
+    "ACTING", "CONFIRMATION_REQUIRED", "SPEAKING",
+})
+
+_FSM_DISPLAY_STATE = {
+    "WAKING": "LISTENING",
+    "TRANSCRIBING": "LISTENING",
+    "ROUTING": "THINKING",
+    "ACTING": "THINKING",
+    "CONFIRMATION_REQUIRED": "LISTENING",
+}
 
 # German public-broadcaster subtitle-credit boilerplate that German-language
 # STT sometimes hallucinates onto silence/noise (e.g. "Untertitelung des ZDF
@@ -811,7 +822,7 @@ class OrbBusBridge:
         # marshal onto it. _on_state fires on every transition, long before the
         # orb is clickable, so the loop is always captured in time.
         self._remember_loop()
-        state = event.new_state
+        state = _FSM_DISPLAY_STATE.get(event.new_state, event.new_state)
         if state != "IDLE":
             # Any authoritative non-idle state supersedes a visual-only wake
             # preview. Keeping the latch beyond this edge could let a late mic

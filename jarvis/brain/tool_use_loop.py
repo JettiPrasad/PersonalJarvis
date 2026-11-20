@@ -18,6 +18,7 @@ import logging
 import re
 import time
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -124,6 +125,79 @@ def _cap_tool_result_json(serialized: str) -> str:
     return (
         f"{kept}… [truncated: tool output was {len(serialized)} chars, "
         f"capped at {_MAX_TOOL_RESULT_CHARS}]"
+    )
+
+
+def _provider_diagnostic_timeout(brain: Any) -> str:
+    timeout = getattr(getattr(brain, "_client", None), "timeout", None)
+    if timeout is None and getattr(brain, "name", "") == "ollama":
+        try:
+            from jarvis.plugins.brain.ollama import CLIENT_TIMEOUT
+
+            timeout = CLIENT_TIMEOUT
+        except Exception:  # noqa: BLE001 — diagnostics must not affect generation
+            return "unavailable"
+    if timeout is None:
+        return "unavailable"
+    return ",".join(
+        f"{name}={getattr(timeout, name, None)}"
+        for name in ("connect", "read", "write", "pool")
+    )
+
+
+def _provider_diagnostic_error(exc: BaseException) -> tuple[str, str, str, str]:
+    def _safe_message(error: BaseException, limit: int) -> str:
+        message = str(error)
+        message = re.sub(
+            r"(?i)(authorization|api[_-]?key|access[_-]?token|token|secret|cookie)"
+            r"(\s*[:=]\s*|\s+)([^\s,;]+)",
+            r"\1\2[redacted]",
+            message,
+        )
+        return re.sub(r"(?i)Bearer\s+\S+", "Bearer [redacted]", message)[:limit]
+
+    cause = exc.__cause__ or exc.__context__
+    cause_text = (
+        f"{type(cause).__name__}: {_safe_message(cause, 300)}"
+        if cause is not None
+        else "none"
+    )
+    response = getattr(exc, "response", None)
+    status = str(
+        getattr(response, "status_code", getattr(exc, "status_code", "unavailable"))
+    )
+    try:
+        import httpx
+
+        chain: list[BaseException] = [exc]
+        seen: set[int] = {id(exc)}
+        current = cause
+        while current is not None and id(current) not in seen:
+            chain.append(current)
+            seen.add(id(current))
+            current = current.__cause__ or current.__context__
+        if any(isinstance(error, httpx.ReadTimeout) for error in chain):
+            failure_kind = "read_timeout"
+        elif any(isinstance(error, httpx.TimeoutException) for error in chain):
+            failure_kind = "timeout"
+        elif any(isinstance(error, httpx.ConnectError) for error in chain):
+            failure_kind = "connection_error"
+        elif response is not None or status != "unavailable":
+            failure_kind = "http_error"
+        elif any(
+            isinstance(error, (json.JSONDecodeError, UnicodeDecodeError))
+            for error in chain
+        ):
+            failure_kind = "stream_parser_error"
+        else:
+            failure_kind = "provider_or_stream_error"
+    except Exception:  # noqa: BLE001 — diagnostics must not mask the original error
+        failure_kind = "provider_or_stream_error"
+    return (
+        failure_kind,
+        f"{type(exc).__name__}: {_safe_message(exc, 500)}",
+        cause_text,
+        status,
     )
 
 
@@ -637,6 +711,7 @@ class ToolUseLoop:
         max_tokens: int = 32_768,
         deadline_s: float | None = None,
         reasoning_effort: ReasoningEffort | None = None,
+        thinking_enabled: bool | None = None,
         tool_context: dict[str, Any] | None = None,
         loop_control: LoopControl | None = None,
     ) -> None:
@@ -646,6 +721,9 @@ class ToolUseLoop:
         # Caller-supplied keys for every tool's ``ExecutionContext.config``
         # (see BrainDispatcher.tool_context). Per-turn keys set below win.
         self._tool_context = dict(tool_context or {})
+        self._agent_chat_provider_diagnostics = bool(
+            self._tool_context.pop("_agent_chat_provider_diagnostics", False)
+        )
         # Optional VIKI Phase-6B seam. Normal PersonalJarvis turns are unchanged.
         # Partial configuration fails closed.
         self._viki_brain_gate = self._tool_context.get("_viki_brain_tool_gate")
@@ -690,13 +768,14 @@ class ToolUseLoop:
         # (jarvis/cu/brain_call.py); providers without a reasoning knob ignore
         # the hint (capability hint, never a provider pin — AP-21).
         self._reasoning_effort = reasoning_effort
+        self._thinking_enabled = thinking_enabled
         # Steering, phases and verification (jarvis/brain/loop_control.py).
         # ``None`` on every path but the chat: those turns are unchanged.
         self._control = loop_control
         self._last_phase: tuple[str, str] | None = None
 
     def _viki_filter_tool_schemas(
-        self, tools_payload: list[dict[str, Any]]
+        self, tools_payload: list[dict[str, Any]], user_utterance: str
     ) -> list[dict[str, Any]]:
         """Project provider-visible tools through VIKI when enabled."""
         if self._viki_brain_gate is None:
@@ -706,6 +785,7 @@ class ToolUseLoop:
                 self._viki_brain_gate.filter_tools(
                     self._viki_task_context,
                     tuple(tools_payload),
+                    user_utterance=user_utterance,
                 )
             )
         except Exception as exc:
@@ -894,6 +974,7 @@ class ToolUseLoop:
             system=system,
             max_tokens=2_000,
             stream=True,
+            thinking_enabled=self._thinking_enabled,
         )
         agg = await aggregate(self._brain.complete(req))
         return agg.text
@@ -988,7 +1069,14 @@ class ToolUseLoop:
         """
         tid = trace_id or uuid4()
         current_messages = list(messages)
-        tools_payload = self._viki_filter_tool_schemas(self._tool_schemas())
+        declared_tools = self._tool_schemas()
+        tools_payload = self._viki_filter_tool_schemas(
+            declared_tools, user_utterance
+        )
+        provider_diagnostics = bool(
+            self._viki_brain_gate is not None
+            and self._agent_chat_provider_diagnostics
+        )
         final_agg = StreamingAggregate()
         ack_attempted = False
         loop_started = time.monotonic()
@@ -1028,16 +1116,95 @@ class ToolUseLoop:
                 max_tokens=self._max_tokens,
                 stream=True,
                 reasoning_effort=self._reasoning_effort,
+                thinking_enabled=self._thinking_enabled,
             )
-            stream = self._brain.complete(req)
-            if text_consumer is not None:
-                agg = await aggregate_with_consumer(
-                    stream,
-                    text_consumer,
-                    delta_consumer=_delta_progress,
+            diagnostic_names = sorted(
+                str(tool.get("name") or "")
+                for tool in req.tools
+                if isinstance(tool, dict) and tool.get("name")
+            )
+            attempt_start = datetime.now(UTC).isoformat(timespec="milliseconds")
+            attempt_clock = time.monotonic()
+            thinking_mode = (
+                "on"
+                if req.thinking_enabled is True
+                else "off"
+                if req.thinking_enabled is False
+                else "provider-default"
+            )
+            if provider_diagnostics:
+                log.info(
+                    "AgentChat VIKI provider attempt starting: provider=%s model=%s "
+                    "request_mode=%s thinking_mode=%s think=%s timeout={%s} declared_tool_count=%d "
+                    "projected_viki_tool_count=%d model_visible_tool_count=%d "
+                    "tool_names=%s request_start=%s trace_id=%s round=%d continuation_count=%d",
+                    getattr(self._brain, "name", type(self._brain).__name__),
+                    getattr(self._brain, "_model", "unknown"),
+                    "streaming" if req.stream else "non-streaming",
+                    thinking_mode,
+                    req.thinking_enabled,
+                    _provider_diagnostic_timeout(self._brain),
+                    len(declared_tools),
+                    len(req.tools),
+                    len(req.tools),
+                    diagnostic_names,
+                    attempt_start,
+                    tid,
+                    round_no,
+                    round_no - 1,
                 )
-            else:
-                agg = await aggregate(stream)
+            attempt_error: tuple[str, str, str, str] | None = None
+            agg: StreamingAggregate | None = None
+            try:
+                stream = self._brain.complete(req)
+                if text_consumer is not None:
+                    agg = await aggregate_with_consumer(
+                        stream,
+                        text_consumer,
+                        delta_consumer=_delta_progress,
+                    )
+                else:
+                    agg = await aggregate(stream)
+            except BaseException as exc:
+                if provider_diagnostics:
+                    attempt_error = _provider_diagnostic_error(exc)
+                raise
+            finally:
+                if provider_diagnostics:
+                    end_at = datetime.now(UTC).isoformat(timespec="milliseconds")
+                    finish_reason = str(getattr(agg, "finish_reason", "unavailable"))
+                    failure_kind = (
+                        attempt_error[0]
+                        if attempt_error
+                        else "stream_finish_error"
+                        if finish_reason == "error"
+                        else "none"
+                    )
+                    log.info(
+                        "AgentChat VIKI provider attempt finished: provider=%s model=%s "
+                        "request_mode=%s thinking_mode=%s think=%s request_end=%s "
+                        "elapsed_ms=%d success=%s continuation_count=%d "
+                        "failure_kind=%s exception=%s cause=%s http_status=%s "
+                        "response_body_summary=%s finish_reason=%s trace_id=%s",
+                        getattr(self._brain, "name", type(self._brain).__name__),
+                        getattr(self._brain, "_model", "unknown"),
+                        "streaming" if req.stream else "non-streaming",
+                        thinking_mode,
+                        req.thinking_enabled,
+                        end_at,
+                        int((time.monotonic() - attempt_clock) * 1000),
+                        attempt_error is None
+                        and agg is not None
+                        and str(getattr(agg, "finish_reason", "")) != "error",
+                        round_no - 1,
+                        failure_kind,
+                        attempt_error[1] if attempt_error else "none",
+                        attempt_error[2] if attempt_error else "none",
+                        attempt_error[3] if attempt_error else "none",
+                        "omitted (may contain prompt or private content)",
+                        finish_reason,
+                        tid,
+                    )
             # A model round finished — the brain is alive and working. Reset the
             # pipeline's no-progress deadline before the (possibly long) tool
             # execution + next round so a slow-but-working turn is not cut off.
@@ -1237,6 +1404,7 @@ class ToolUseLoop:
 
             # Execute tools
             suppress_output: str | None = None
+            terminal_response: str | None = None
             # Held back until the whole round is done: a canned line may only
             # end the turn when nothing else in it produced a result.
             meta_debug_ack: str | None = None
@@ -1543,6 +1711,67 @@ class ToolUseLoop:
                             "output": None,
                             "error": "Tool invocation denied by the VIKI policy gate.",
                         }
+                    else:
+                        # In VIKI mode ``tool`` is a VikiToolAdapter. Its execute()
+                        # method is the bridge into VikiSupervisorGateway ->
+                        # SecureExecutor -> PolicyEngine. Never fall back to the
+                        # legacy PersonalJarvis ToolExecutor here.
+                        from jarvis.core.protocols import ExecutionContext
+
+                        viki_context = ExecutionContext(
+                            trace_id=tid,
+                            user_utterance=user_utterance,
+                            config={
+                                **self._tool_context,
+                                "rationale": agg.text or "",
+                            },
+                            memory_read=None,
+                            approved_by=None,
+                        )
+                        tool_started = time.monotonic()
+                        try:
+                            result = await tool.execute(tool_args, viki_context)
+                        except Exception as exc:  # noqa: BLE001
+                            log.exception(
+                                "tool_use_loop: VIKI execution failed for %s",
+                                tool_name,
+                            )
+                            if provider_diagnostics:
+                                log.info(
+                                    "AgentChat VIKI tool execution: name=%s success=false "
+                                    "terminal=unknown elapsed_ms=%d trace_id=%s",
+                                    tool_name,
+                                    int((time.monotonic() - tool_started) * 1000),
+                                    tid,
+                                )
+                            tool_result_payload = {
+                                "success": False,
+                                "blocked": False,
+                                "output": None,
+                                "error": str(exc),
+                            }
+                        else:
+                            tool_result_payload = {
+                                "success": result.success,
+                                "blocked": False,
+                                "output": result.output,
+                                "error": result.error,
+                            }
+                            if result.success:
+                                final_agg.executed_tool_names.add(tool_name)
+                                terminal_response = self._viki_terminal_response(
+                                    tool_name, tool_args, str(result.output or "")
+                                )
+                            if provider_diagnostics:
+                                log.info(
+                                    "AgentChat VIKI tool execution: name=%s success=%s "
+                                    "terminal=%s elapsed_ms=%d trace_id=%s",
+                                    tool_name,
+                                    result.success,
+                                    terminal_response is not None,
+                                    int((time.monotonic() - tool_started) * 1000),
+                                    tid,
+                                )
                 else:
                     # Stamp the turn's resolved output language so deterministic
                     # tool readbacks (computer_use "On it"/"Done") speak the
@@ -1700,6 +1929,19 @@ class ToolUseLoop:
                             images=tuple(_img_blocks),
                         ))
 
+            # A single successful terminal VIKI capability already fulfilled the
+            # request. Its descriptor supplies the truthful readback, so do not
+            # send the result through another expensive model round.
+            if terminal_response is not None and len(agg.tool_calls) == 1:
+                final_agg.text = terminal_response
+                final_agg.finish_reason = "terminal_tool_success"
+                if text_consumer is not None:
+                    try:
+                        text_consumer(terminal_response)
+                    except Exception:  # noqa: BLE001 — a consumer must not undo execution
+                        log.debug("text_consumer failed on terminal tool response", exc_info=True)
+                return final_agg
+
             # The meta/debug acknowledgement ends the turn on a canned line, so
             # it may only speak when this turn produced nothing else. A round
             # that ran run_shell successfully AND requested a spawn used to end
@@ -1792,3 +2034,21 @@ class ToolUseLoop:
                 break
 
         return final_agg
+
+    def _viki_terminal_response(
+        self, tool_name: str, arguments: dict[str, Any], output: str
+    ) -> str | None:
+        gate = self._viki_brain_gate
+        if gate is None:
+            return None
+        try:
+            from viki.kernel.models import CapabilityName
+
+            descriptor = gate.registry.get(CapabilityName(tool_name))
+            if not descriptor.terminal_on_success or descriptor.success_response is None:
+                return None
+            typed_args = descriptor.args_model.model_validate(arguments)
+            return descriptor.success_response(typed_args, output)
+        except Exception:  # noqa: BLE001 — readback metadata cannot change execution outcome
+            log.exception("tool_use_loop: terminal VIKI response failed for %s", tool_name)
+            return None

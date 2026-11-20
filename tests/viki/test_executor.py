@@ -1,19 +1,24 @@
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import pytest
 
 from viki.kernel.executor import ExecutionError, SecureExecutor
 from viki.kernel.models import (
+    ApplicationLaunchArgs,
+    BrowserSearchArgs,
     CapabilityName,
     DataClass,
     GetStatusArgs,
     Identity,
     Invocation,
+    OpenUrlArgs,
     ReadFileArgs,
     RunTestsArgs,
+    SearchWorkspaceArgs,
+    StatPathArgs,
     TaskContext,
     UserMode,
     Workspace,
@@ -87,6 +92,40 @@ def test_confirmed_write_is_verified(tmp_path: Path) -> None:
     assert result.success is True
     assert result.verified is True
     assert (tmp_path / "new.txt").read_text(encoding="utf-8") == "hello"
+
+
+def test_overwrite_requires_strong_confirmation(tmp_path: Path) -> None:
+    path = tmp_path / "existing.txt"
+    path.write_text("before", encoding="utf-8")
+    ctx, _, executor = make_context(tmp_path)
+    bound = executor.bind(
+        invoke(
+            ctx,
+            CapabilityName.FILESYSTEM_WRITE_FILE,
+            WriteFileArgs(path="existing.txt", content="after"),
+        )
+    )
+    decision, token = executor.authorize(ctx=ctx, invocation=bound)
+    assert decision.value == "strong_confirm"
+    assert token is None
+    assert path.read_text(encoding="utf-8") == "before"
+
+
+def test_write_with_overwrite_false_blocks_existing_file(tmp_path: Path) -> None:
+    path = tmp_path / "existing.txt"
+    path.write_text("before", encoding="utf-8")
+    ctx, _, executor = make_context(tmp_path)
+    bound = executor.bind(
+        invoke(
+            ctx,
+            CapabilityName.FILESYSTEM_WRITE_FILE,
+            WriteFileArgs(path="existing.txt", content="after", overwrite=False),
+        )
+    )
+    decision, token = executor.authorize(ctx=ctx, invocation=bound)
+    assert decision.value == "block"
+    assert token is None
+    assert path.read_text(encoding="utf-8") == "before"
 
 
 def test_token_cannot_be_reused_for_modified_arguments(tmp_path: Path) -> None:
@@ -166,3 +205,103 @@ def test_status_needs_no_workspace(tmp_path: Path) -> None:
     result = executor.execute(invocation=invocation, token=token, ctx=ctx)
     assert result.success is True
     assert "python=" in result.output
+
+
+def test_browser_open_url_accepts_only_http_schemes(monkeypatch, tmp_path: Path) -> None:
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        OpenUrlArgs(url="javascript:alert(1)")
+    ctx, _, executor = make_context(tmp_path)
+    invocation = invoke(
+        ctx, CapabilityName.BROWSER_OPEN_URL, OpenUrlArgs(url="https://youtube.com")
+    )
+    _, token = executor.authorize(ctx=ctx, invocation=invocation)
+    opened = []
+    monkeypatch.setattr(
+        "viki.kernel.executor.webbrowser.open",
+        lambda url, new: opened.append((url, new)) or True,
+    )
+    result = executor.execute(invocation=invocation, token=token, ctx=ctx)
+    assert result.success
+    assert opened == [("https://youtube.com", 2)]
+
+
+def test_browser_search_opens_encoded_search_query(monkeypatch, tmp_path: Path) -> None:
+    ctx, _, executor = make_context(tmp_path)
+    invocation = invoke(
+        ctx, CapabilityName.BROWSER_SEARCH, BrowserSearchArgs(query="Python linked lists")
+    )
+    _, token = executor.authorize(ctx=ctx, invocation=invocation)
+    opened = []
+    monkeypatch.setattr(
+        "viki.kernel.executor.webbrowser.open",
+        lambda url, new: opened.append(url) or True,
+    )
+    result = executor.execute(invocation=invocation, token=token, ctx=ctx)
+    assert result.success
+    assert opened == ["https://www.google.com/search?q=Python+linked+lists"]
+
+
+def test_application_launch_uses_allowlisted_identifier_without_shell(
+    monkeypatch, tmp_path: Path
+) -> None:
+    ctx, _, executor = make_context(tmp_path)
+    invocation = invoke(
+        ctx, CapabilityName.APPLICATION_LAUNCH, ApplicationLaunchArgs(app_id="notepad")
+    )
+    _, token = executor.authorize(ctx=ctx, invocation=invocation)
+    launches = []
+    monkeypatch.setattr("pathlib.Path.is_file", lambda _path: str(_path).endswith("notepad.exe"))
+    monkeypatch.setattr(
+        "viki.kernel.executor.subprocess.Popen",
+        lambda args, **kwargs: launches.append((args, kwargs)),
+    )
+    result = executor.execute(invocation=invocation, token=token, ctx=ctx)
+    assert result.success
+    assert launches[0][0] == ["C:/Windows/notepad.exe"]
+    assert launches[0][1]["shell"] is False
+
+
+def test_workspace_search_and_stat_are_bounded_read_operations(tmp_path: Path) -> None:
+    (tmp_path / "notes").mkdir()
+    note = tmp_path / "notes" / "python-notes.txt"
+    note.write_text("private contents stay unread", encoding="utf-8")
+    ctx, _, executor = make_context(tmp_path)
+    search = invoke(
+        ctx, CapabilityName.FILESYSTEM_SEARCH,
+        SearchWorkspaceArgs(query="python", path=""),
+    )
+    _, search_token = executor.authorize(ctx=ctx, invocation=search)
+    assert "notes/python-notes.txt" in executor.execute(
+        invocation=search, token=search_token, ctx=ctx
+    ).output
+
+    stat = invoke(ctx, CapabilityName.FILESYSTEM_STAT, StatPathArgs(path="notes/python-notes.txt"))
+    _, stat_token = executor.authorize(ctx=ctx, invocation=stat)
+    result = executor.execute(invocation=stat, token=stat_token, ctx=ctx)
+    assert "type=file" in result.output
+    assert "private contents" not in result.output
+
+
+def test_git_status_uses_fixed_shell_free_command(monkeypatch, tmp_path: Path) -> None:
+    ctx, _, executor = make_context(tmp_path)
+    invocation = invoke(ctx, CapabilityName.DEVELOPER_GIT_STATUS, GetStatusArgs())
+    _, token = executor.authorize(ctx=ctx, invocation=invocation)
+    observed = {}
+
+    class Completed:
+        returncode = 0
+        stdout = "## main"
+        stderr = ""
+
+    def fake_run(command, **kwargs):
+        observed["command"] = command
+        observed.update(kwargs)
+        return Completed()
+
+    monkeypatch.setattr("viki.kernel.executor.subprocess.run", fake_run)
+    result = executor.execute(invocation=invocation, token=token, ctx=ctx)
+    assert result.success and result.output == "## main"
+    assert observed["command"] == ["git", "status", "--short", "--branch"]
+    assert observed["shell"] is False

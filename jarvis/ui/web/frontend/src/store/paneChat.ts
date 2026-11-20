@@ -502,6 +502,7 @@ export function createPaneChatStore(options: PaneChatStoreOptions) {
         provider: providerId(),
         model: "",
         effort: "",
+        thinkingEnabled: false,
         permissionMode: "",
         buildMode: "",
         cwd: options.folder,

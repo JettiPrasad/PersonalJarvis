@@ -42,6 +42,10 @@ interface Motion {
 }
 
 const MOTIONS: Record<VoiceState, Motion> = {
+  waking: {
+    flowX: 0.42, flowY: -0.12, breathAmp: 0.012, breathHz: 0.5,
+    turbulence: 1.2, energy: 0.94, voiceImpact: 0, colorChurn: 0.7,
+  },
   connecting: {
     // Waiting on a transport, not on the user: busier than idle so the wait is
     // visible, calmer than thinking so it does not claim work is happening.
@@ -75,6 +79,14 @@ const MOTIONS: Record<VoiceState, Motion> = {
     voiceImpact: 0,
     colorChurn: 0.34,
   },
+  transcribing: {
+    flowX: 0.55, flowY: -0.2, breathAmp: 0.01, breathHz: 0.34,
+    turbulence: 1.3, energy: 0.98, voiceImpact: 0, colorChurn: 0.9,
+  },
+  routing: {
+    flowX: 0.68, flowY: -0.28, breathAmp: 0.01, breathHz: 0.34,
+    turbulence: 1.5, energy: 1.02, voiceImpact: 0, colorChurn: 1.1,
+  },
   thinking: {
     // The one state with nothing to hear, so it has to be the most visibly
     // busy: the field races and the palette churns through itself.
@@ -86,6 +98,14 @@ const MOTIONS: Record<VoiceState, Motion> = {
     energy: 1.08,
     voiceImpact: 0,
     colorChurn: 1.45,
+  },
+  acting: {
+    flowX: 0.65, flowY: -0.22, breathAmp: 0.012, breathHz: 0.4,
+    turbulence: 1.45, energy: 1.02, voiceImpact: 0, colorChurn: 0.95,
+  },
+  confirmation_required: {
+    flowX: 0.12, flowY: 0.035, breathAmp: 0.016, breathHz: 0.62,
+    turbulence: 1.0, energy: 0.96, voiceImpact: 0, colorChurn: 0.42,
   },
   speaking: {
     flowX: 0.34,

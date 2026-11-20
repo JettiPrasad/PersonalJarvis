@@ -45,8 +45,15 @@ def test_observe_projection_strips_write_and_non_viki_tools() -> None:
     gate = VikiBrainToolGate(build_default_registry())
     prepared = gate.prepare(
         request(
+            viki("browser.open_url"),
+            viki("browser.search"),
+            viki("application.launch"),
             viki("system.get_status"),
+            viki("system.get_storage"),
+            viki("filesystem.list_workspace"),
             viki("filesystem.read_file"),
+            viki("filesystem.search"),
+            viki("filesystem.stat"),
             viki("filesystem.write_file"),
             viki("developer.run_tests"),
             viki("run_shell"),
@@ -54,8 +61,15 @@ def test_observe_projection_strips_write_and_non_viki_tools() -> None:
         context(UserMode.OBSERVE),
     )
     assert [tool["name"] for tool in prepared.tools] == [
+        "application.launch",
+        "browser.open_url",
+        "browser.search",
         "system.get_status",
+        "system.get_storage",
+        "filesystem.list_workspace",
         "filesystem.read_file",
+        "filesystem.search",
+        "filesystem.stat",
     ]
 
 

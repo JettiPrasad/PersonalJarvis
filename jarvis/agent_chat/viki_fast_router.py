@@ -1,0 +1,69 @@
+"""Conservative deterministic routes for obvious, read-only VIKI actions."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Any
+
+
+@dataclass(frozen=True, slots=True)
+class VikiFastRoute:
+    capability: str
+    arguments: dict[str, Any]
+
+
+_OPEN_RE = re.compile(r"^open\s+(?:the\s+)?(.+?)(?:\s+please)?[.!?]*$", re.IGNORECASE)
+_URL_RE = re.compile(r"https?://[^\s]+", re.IGNORECASE)
+_HOST_RE = re.compile(
+    r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
+    r"[a-z]{2,}(?::\d{1,5})?(?:/[^\s]*)?",
+    re.IGNORECASE,
+)
+
+_APPLICATIONS = {
+    "chrome": "chrome",
+    "google chrome": "chrome",
+    "vs code": "vscode",
+    "visual studio code": "vscode",
+    "notepad": "notepad",
+    "vlc": "vlc",
+}
+
+
+def route_obvious_request(text: str) -> VikiFastRoute | None:
+    """Map only unambiguous supported requests to typed VIKI capability calls."""
+    normalized = " ".join(text.strip().split())
+    if not normalized:
+        return None
+
+    match = _OPEN_RE.fullmatch(normalized)
+    if match:
+        target_raw = match.group(1).strip().rstrip(".!?")
+        target = target_raw.lower()
+        if target in _APPLICATIONS:
+            return VikiFastRoute(
+                "application.launch", {"app_id": _APPLICATIONS[target]}
+            )
+        if target in {"youtube", "youtube.com", "www.youtube.com"}:
+            return VikiFastRoute(
+                "browser.open_url", {"url": "https://youtube.com"}
+            )
+        if _URL_RE.fullmatch(target_raw):
+            return VikiFastRoute("browser.open_url", {"url": target_raw})
+        if _HOST_RE.fullmatch(target):
+            return VikiFastRoute("browser.open_url", {"url": f"https://{target}"})
+        return None
+
+    if re.fullmatch(r"(?:check|show|get)\s+(?:my\s+)?(?:disk\s+)?storage", normalized, re.I):
+        return VikiFastRoute("system.get_storage", {})
+    if re.fullmatch(r"(?:show|get|check)\s+(?:the\s+)?git\s+status", normalized, re.I):
+        return VikiFastRoute("developer.git_status", {})
+    if re.fullmatch(r"(?:list|show)\s+(?:my\s+)?workspace(?:\s+files)?", normalized, re.I):
+        return VikiFastRoute("filesystem.list_workspace", {"path": ""})
+    if re.fullmatch(r"(?:check|show|get)\s+(?:the\s+)?system\s+status", normalized, re.I):
+        return VikiFastRoute("system.get_status", {})
+    return None
+
+
+__all__ = ["VikiFastRoute", "route_obvious_request"]

@@ -7,7 +7,6 @@ import time
 from dataclasses import dataclass
 
 from .models import (
-    CapabilityName,
     Invocation,
     InvocationToken,
     PolicyDecision,
@@ -67,10 +66,17 @@ class PolicyEngine:
         if invocation.input_data_class is not ctx.input_data_class:
             return PolicyDecision.DENY, None
 
-        decision = PolicyDecision(descriptor.default_decision)
-        if decision is PolicyDecision.DENY:
+        decision = (
+            descriptor.decision_for_args(invocation)
+            if descriptor.decision_for_args is not None
+            else PolicyDecision(descriptor.default_decision)
+        )
+        if decision in {PolicyDecision.DENY, PolicyDecision.BLOCK}:
             return decision, None
-        if decision is PolicyDecision.CONFIRM and not confirmation_id:
+        if decision in {
+            PolicyDecision.CONFIRM,
+            PolicyDecision.STRONG_CONFIRM,
+        } and not confirmation_id:
             return decision, None
 
         expires_at = time.time() + ttl_s

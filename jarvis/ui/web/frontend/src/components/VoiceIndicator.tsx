@@ -22,9 +22,14 @@ import { cn } from "@/lib/utils";
  */
 const STATE_STYLE: Record<VoiceState, { fill: string; motion: string }> = {
   idle: { fill: "bg-faint-foreground", motion: "" },
+  waking: { fill: "bg-warning", motion: "motion-safe:animate-pulse" },
   connecting: { fill: "bg-warning", motion: "motion-safe:animate-pulse" },
   listening: { fill: "bg-success", motion: "" },
+  transcribing: { fill: "bg-success", motion: "motion-safe:animate-pulse" },
+  routing: { fill: "bg-success", motion: "motion-safe:animate-pulse" },
   thinking: { fill: "bg-success", motion: "motion-safe:animate-pulse" },
+  acting: { fill: "bg-success", motion: "motion-safe:animate-pulse" },
+  confirmation_required: { fill: "bg-warning", motion: "motion-safe:animate-pulse" },
   speaking: { fill: "bg-success", motion: "motion-safe:animate-pulse" },
   paused: { fill: "bg-muted-foreground", motion: "" },
   error: { fill: "bg-destructive", motion: "" },

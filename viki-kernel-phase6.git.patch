@@ -1,0 +1,281 @@
+diff --git a/tests/viki/test_brain_tool_gate.py b/tests/viki/test_brain_tool_gate.py
+new file mode 100644
+index 0000000..e2fce59
+--- /dev/null
++++ b/tests/viki/test_brain_tool_gate.py
+@@ -0,0 +1,154 @@
++from __future__ import annotations
++
++from dataclasses import dataclass
++
++import pytest
++
++from jarvis.core.protocols import BrainDelta, BrainMessage, BrainRequest
++from viki.integration.brain_tool_gate import VikiBrainProxy, VikiBrainToolGate
++from viki.kernel.models import DataClass, Identity, TaskContext, UserMode, Workspace
++from viki.kernel.registry import build_default_registry
++
++
++def context(mode: UserMode) -> TaskContext:
++    return TaskContext(
++        identity=Identity("viki-agent"),
++        workspace=Workspace("ws-1", r"C:\workspace"),
++        input_data_class=DataClass.PRIVATE,
++        mode=mode,
++    )
++
++
++def request(*tools: dict) -> BrainRequest:
++    return BrainRequest(
++        messages=(BrainMessage(role="user", content="test"),),
++        tools=tuple(tools),
++    )
++
++
++def viki(name: str) -> dict:
++    return {
++        "name": name,
++        "description": f"{name} test",
++        "input_schema": {"type": "object"},
++    }
++
++
++def openai_style(name: str) -> dict:
++    return {
++        "type": "function",
++        "function": {"name": name, "parameters": {"type": "object"}},
++    }
++
++
++def test_observe_projection_strips_write_and_non_viki_tools() -> None:
++    gate = VikiBrainToolGate(build_default_registry())
++    prepared = gate.prepare(
++        request(
++            viki("system.get_status"),
++            viki("filesystem.read_file"),
++            viki("filesystem.write_file"),
++            viki("developer.run_tests"),
++            viki("run_shell"),
++        ),
++        context(UserMode.OBSERVE),
++    )
++    assert [tool["name"] for tool in prepared.tools] == [
++        "system.get_status",
++        "filesystem.read_file",
++    ]
++
++
++def test_edit_projection_keeps_only_entitled_viki_tools() -> None:
++    gate = VikiBrainToolGate(build_default_registry())
++    prepared = gate.prepare(
++        request(
++            viki("filesystem.read_file"),
++            viki("filesystem.write_file"),
++            viki("developer.run_tests"),
++            openai_style("spawn-worker"),
++        ),
++        context(UserMode.EDIT_WORKSPACE),
++    )
++    assert [tool["name"] for tool in prepared.tools] == [
++        "filesystem.read_file",
++        "filesystem.write_file",
++        "developer.run_tests",
++    ]
++
++
++def test_malformed_and_duplicate_tools_fail_closed() -> None:
++    gate = VikiBrainToolGate(build_default_registry())
++    prepared = gate.prepare(
++        request(
++            {"description": "no name"},
++            {"name": "filesystem.read_file"},
++            {"name": "filesystem.read_file"},
++            openai_style("run_shell"),
++        ),
++        context(UserMode.OBSERVE),
++    )
++    assert len(prepared.tools) == 1
++    assert prepared.tools[0]["name"] == "filesystem.read_file"
++
++
++def test_original_request_is_not_mutated() -> None:
++    gate = VikiBrainToolGate(build_default_registry())
++    original = request(viki("filesystem.read_file"), viki("run_shell"))
++    prepared = gate.prepare(original, context(UserMode.OBSERVE))
++    assert len(original.tools) == 2
++    assert len(prepared.tools) == 1
++    prepared.tools[0]["description"] = "mutated"
++    assert original.tools[0]["description"] == "filesystem.read_file test"
++
++
++@dataclass
++class FakeBrain:
++    name: str = "fake"
++    context_window: int = 100_000
++    supports_tools: bool = True
++    supports_vision: bool = False
++
++    def __post_init__(self) -> None:
++        self.seen_requests: list[BrainRequest] = []
++
++    async def complete(self, req: BrainRequest):
++        self.seen_requests.append(req)
++        yield BrainDelta(content="ok", finish_reason="stop")
++
++    def estimate_cost(self, req: BrainRequest) -> float:
++        self.seen_requests.append(req)
++        return float(len(req.tools))
++
++
++@pytest.mark.asyncio
++async def test_brain_proxy_enforces_gate_before_provider_call() -> None:
++    brain = FakeBrain()
++    proxy = VikiBrainProxy(
++        brain,
++        gate=VikiBrainToolGate(build_default_registry()),
++        context_factory=lambda _: context(UserMode.OBSERVE),
++    )
++    req = request(viki("system.get_status"), viki("run_shell"))
++    deltas = [delta async for delta in proxy.complete(req)]
++    assert [delta.content for delta in deltas] == ["ok"]
++    assert [tool["name"] for tool in brain.seen_requests[0].tools] == ["system.get_status"]
++
++
++def test_brain_proxy_estimate_cost_uses_filtered_request() -> None:
++    brain = FakeBrain()
++    proxy = VikiBrainProxy(
++        brain,
++        gate=VikiBrainToolGate(build_default_registry()),
++        context_factory=lambda _: context(UserMode.EDIT_WORKSPACE),
++    )
++    req = request(
++        viki("filesystem.read_file"),
++        viki("developer.run_tests"),
++        viki("run_shell"),
++    )
++    assert proxy.estimate_cost(req) == 2.0
++    assert [tool["name"] for tool in brain.seen_requests[0].tools] == [
++        "filesystem.read_file",
++        "developer.run_tests",
++    ]
+diff --git a/viki/integration/brain_tool_gate.py b/viki/integration/brain_tool_gate.py
+new file mode 100644
+index 0000000..eac5439
+--- /dev/null
++++ b/viki/integration/brain_tool_gate.py
+@@ -0,0 +1,115 @@
++"""VIKI tool-surface gate for PersonalJarvis BrainRequest objects.
++
++The gate is provider-neutral: it operates on the generic
++``BrainRequest.tools`` dictionaries used by PersonalJarvis. It never lets the
++planner enlarge the VIKI capability set. The allowed set comes only from the
++deterministic VIKI capability projection for the current task.
++"""
++
++from __future__ import annotations
++
++from copy import deepcopy
++from dataclasses import replace
++from typing import Any, Callable, Mapping
++
++from jarvis.core.protocols import Brain, BrainRequest
++
++from viki.kernel.models import TaskContext
++from viki.kernel.registry import CapabilityRegistry
++
++
++def _tool_name(declaration: Mapping[str, Any]) -> str | None:
++    """Extract a tool name from the common PersonalJarvis tool shapes."""
++    direct = declaration.get("name")
++    if isinstance(direct, str) and direct:
++        return direct
++    function = declaration.get("function")
++    if isinstance(function, Mapping):
++        nested = function.get("name")
++        if isinstance(nested, str) and nested:
++            return nested
++    return None
++
++
++class VikiBrainToolGate:
++    """Constrain a BrainRequest to the deterministic VIKI task projection."""
++
++    def __init__(self, registry: CapabilityRegistry) -> None:
++        self.registry = registry
++
++    def allowed_names(self, context: TaskContext) -> frozenset[str]:
++        return frozenset(item.name.value for item in self.registry.project(context))
++
++    def filter_tools(
++        self,
++        context: TaskContext,
++        tools: tuple[dict[str, Any], ...],
++    ) -> tuple[dict[str, Any], ...]:
++        """Return only well-formed, entitled tool declarations.
++
++        Unknown and malformed declarations are dropped. Duplicate capability
++        names are dropped after the first occurrence. Inputs are deep-copied so
++        provider-side mutation cannot alter the caller's request.
++        """
++        allowed = self.allowed_names(context)
++        seen: set[str] = set()
++        filtered: list[dict[str, Any]] = []
++        for raw in tools:
++            if not isinstance(raw, Mapping):
++                continue
++            name = _tool_name(raw)
++            if name is None or name not in allowed or name in seen:
++                continue
++            seen.add(name)
++            filtered.append(deepcopy(dict(raw)))
++        return tuple(filtered)
++
++    def prepare(self, request: BrainRequest, context: TaskContext) -> BrainRequest:
++        """Return a new immutable request carrying the VIKI-authorized surface."""
++        return replace(request, tools=self.filter_tools(context, request.tools))
++
++
++ContextFactory = Callable[[BrainRequest], TaskContext]
++
++
++class VikiBrainProxy:
++    """Brain protocol adapter that enforces the VIKI tool gate per request."""
++
++    def __init__(
++        self,
++        brain: Brain,
++        *,
++        gate: VikiBrainToolGate,
++        context_factory: ContextFactory,
++    ) -> None:
++        self._brain = brain
++        self._gate = gate
++        self._context_factory = context_factory
++
++    @property
++    def name(self) -> str:
++        return f"{self._brain.name}+viki"
++
++    @property
++    def context_window(self) -> int:
++        return self._brain.context_window
++
++    @property
++    def supports_tools(self) -> bool:
++        return self._brain.supports_tools
++
++    @property
++    def supports_vision(self) -> bool:
++        return self._brain.supports_vision
++
++    async def complete(self, req: BrainRequest):
++        prepared = self._gate.prepare(req, self._context_factory(req))
++        async for delta in self._brain.complete(prepared):
++            yield delta
++
++    def estimate_cost(self, req: BrainRequest) -> float:
++        prepared = self._gate.prepare(req, self._context_factory(req))
++        return self._brain.estimate_cost(prepared)
++
++
++__all__ = ["VikiBrainProxy", "VikiBrainToolGate"]

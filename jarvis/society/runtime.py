@@ -505,6 +505,11 @@ class SocietyRuntime:
     async def _review_agent(self, owner: str) -> None:
         import random
 
+        # Phase 6D live-test isolation: do not spend model quota on Society review.
+        # This is opt-in and only active when the dedicated test flag is set.
+        if __import__("os").environ.get("JARVIS_VIKI_TEST_ISOLATE_SOCIETY_REVIEW", "").strip() == "1":
+            return
+
         from .experience import receipt_for
         from .review import review_turn
         from .surface import agent_id_of

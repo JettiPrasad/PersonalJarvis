@@ -25,6 +25,7 @@ stance decides what asks — through a clickable card, not a spoken "yes"
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
 import time
@@ -41,8 +42,9 @@ from jarvis.agent_chat.runner_api import messages_from_events
 from jarvis.agent_chat.surface_kits import kit_for
 from jarvis.agent_chat.tool_catalog import ToolChoice
 from jarvis.agent_chat.tools import summarize_call
+from jarvis.agent_chat.viki_fast_router import route_obvious_request
 from jarvis.brain.turn_override import TurnOverride
-from jarvis.core.protocols import BrainMessage, ReasoningEffort, Tool
+from jarvis.core.protocols import BrainMessage, ExecutionContext, ReasoningEffort, Tool
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -145,6 +147,8 @@ def build_override(
     ref: str,
     kit_tools: Mapping[str, Tool] | None = None,
     system_extra: str = "",
+    request_approval: Any | None = None,
+    thinking_enabled: bool | None = None,
 ) -> TurnOverride:
     """The pick for this turn: the session's provider / model / effort, the
     surface's hands (its kit's tools, else the folder's), and the tool context
@@ -152,6 +156,19 @@ def build_override(
     kit = kit_for(session.surface)
     provider = session.provider
     model = (session.model or "").strip() or _default_model(brain, provider)
+    if (
+        session.surface == "jarvis"
+        and provider == "ollama"
+        and getattr(brain, "_viki_runtime", None) is not None
+        and thinking_enabled is not None
+    ):
+        role_model = getattr(
+            brain,
+            "_deep_model" if thinking_enabled else "_fast_model",
+            None,
+        )
+        if callable(role_model):
+            model = str(role_model(provider) or model)
     effort = normalize_effort(provider, session.effort)
     reasoning_effort: ReasoningEffort | None = (
         effort if effort in _EFFORTS else None  # type: ignore[assignment]
@@ -160,6 +177,7 @@ def build_override(
         provider=provider,
         model=model,
         reasoning_effort=reasoning_effort,
+        thinking_enabled=thinking_enabled if provider == "ollama" else None,
         tools_extra=(
             dict(kit_tools) if kit_tools is not None else folder_tools(cwd, stance=stance)
         ),
@@ -175,9 +193,11 @@ def build_override(
             "delivery": "written",
             # The executor asks the card, never the voice sentinel.
             "approval_surface": "interactive",
+            "_agent_chat_provider_diagnostics": True,
             "approval_ref": ref,
             "approval_timeout_s": APPROVAL_TIMEOUT_S,
             "tool_origin": kit.tool_origin,
+            **({"viki_request_approval": request_approval} if callable(request_approval) else {}),
             **({"chat_read_only": True} if stance == PLAN_STANCE else {}),
             "cwd": str(cwd),
         },
@@ -273,9 +293,8 @@ class _StepMirror:
     that carry this turn's trace only, so a voice turn running alongside
     never draws rows in the chat:
 
-    * ``ActionProposed`` -> a tool row, plus its ``rationale`` as reasoning
-      text. That sentence is the model's OWN words for why it reaches for the
-      tool — never a second "explain yourself" call.
+    * ``ActionProposed`` -> a tool row. Ollama's private rationale is kept
+      internal; other providers retain their existing visible rationale.
     * ``ActionExecuted`` / ``ActionDenied`` -> that row's result.
     * ``ToolCallStarted`` / ``ToolCallCompleted`` -> the same for the paths
       that publish those instead.
@@ -284,13 +303,25 @@ class _StepMirror:
     defensive: a malformed event never reaches the brain (AP-18).
     """
 
-    __slots__ = ("_bus", "_children", "_emit", "_open", "_seen_text", "_trace_id", "_turn_id")
+    __slots__ = (
+        "_bus", "_children", "_emit", "_expose_rationale", "_open",
+        "_seen_text", "_trace_id", "_turn_id",
+    )
 
-    def __init__(self, emit: Any, turn_id: str, bus: Any | None, trace_id: UUID) -> None:
+    def __init__(
+        self,
+        emit: Any,
+        turn_id: str,
+        bus: Any | None,
+        trace_id: UUID,
+        *,
+        expose_rationale: bool = True,
+    ) -> None:
         self._emit = emit
         self._turn_id = turn_id
         self._bus = bus
         self._trace_id = trace_id
+        self._expose_rationale = expose_rationale
         self._open: list[tuple[str, str]] = []  # (tool name, call id)
         self._children: set[UUID] = set()
         self._seen_text: set[str] = set()
@@ -358,7 +389,7 @@ class _StepMirror:
         name = type(event).__name__
         if name == "ActionProposed" and self._mine(event):
             text = (getattr(event, "rationale", "") or "").strip()
-            if text and text not in self._seen_text:
+            if self._expose_rationale and text and text not in self._seen_text:
                 self._seen_text.add(text)
                 await self._emit("reasoning_delta", {"turn_id": self._turn_id, "text": text})
             await self._open_call(
@@ -408,29 +439,51 @@ async def run_brain_turn(
     bridge: ChatApprovalBridge | None,
     always_allowed: set[str],
     tool_choices: list[ToolChoice] | None = None,
+    thinking_enabled: bool | None = None,
 ) -> None:
     """Run one typed turn on Jarvis' brain, streaming it into the timeline."""
     started = time.monotonic()
     turn_id = handle.turn_id
     message_id = uuid.uuid4().hex
     session = handle.session
+    override: TurnOverride | None = None
 
     async def emit(kind: str, payload: dict[str, Any]) -> None:
         await handle.emit(make_event(kind, payload))
 
-    mirror = _StepMirror(emit, turn_id, handle.bus, handle.trace_id)
+    mirror = _StepMirror(
+        emit,
+        turn_id,
+        handle.bus,
+        handle.trace_id,
+        expose_rationale=session.provider != "ollama",
+    )
     ref = approval_ref(session.session_id)
 
-    async def finish(status: str, usage: dict[str, Any], error: str | None = None) -> None:
+    async def finish(
+        status: str,
+        usage: dict[str, Any],
+        error: str | None = None,
+        *,
+        route: str = "model",
+        generation_count: int | None = None,
+    ) -> None:
+        payload = {
+            "turn_id": turn_id,
+            "status": status,
+            "duration_ms": int((time.monotonic() - started) * 1000),
+            "usage": usage,
+            "error": error,
+            "route": route,
+        }
+        if generation_count is not None:
+            payload["generation_count"] = generation_count
+        if override is not None and override.receipt.provider:
+            payload["provider"] = override.receipt.provider
+            payload["model"] = override.receipt.model
         await emit(
             "turn_finished",
-            {
-                "turn_id": turn_id,
-                "status": status,
-                "duration_ms": int((time.monotonic() - started) * 1000),
-                "usage": usage,
-                "error": error,
-            },
+            payload,
         )
 
     brain = brain_manager()
@@ -442,6 +495,159 @@ async def run_brain_turn(
 
     cwd = Path(session.cwd or Path.home())
     stance = handle.stance or "ask"
+
+    runtime = getattr(brain, "_viki_runtime", None)
+    if (
+        runtime is not None
+        and session.surface == "jarvis"
+        and session.provider == "ollama"
+        and thinking_enabled is False
+        and stance != PLAN_STANCE
+        and not handle.history
+        and not tool_choices
+        and not handle.tools_disabled
+        and not handle.gateway_only
+        and not handle.goal_turn
+        and not (text.strip().startswith("/") or text.strip().startswith("!"))
+        and not handle.cancel.is_set()
+    ):
+        route = route_obvious_request(text)
+        context = runtime.task_context() if route is not None else None
+        authorized = (
+            runtime.brain_gate.authorize_call(context, route.capability, route.arguments)
+            if route is not None and context is not None
+            else (False, "")
+        )
+        if route is not None and authorized[0]:
+            tool = runtime.tools().get(route.capability)
+            if tool is not None:
+                call_id = uuid.uuid4().hex
+                route_started = time.monotonic()
+                request_started_at = time.time()
+                log.info(
+                    "VIKI turn route starting: route=deterministic provider=ollama "
+                    "model=none think=false capability=%s model_visible_tool_count=0 "
+                    "started_at_epoch_ms=%d "
+                    "trace_id=%s",
+                    route.capability,
+                    int(request_started_at * 1000),
+                    handle.trace_id,
+                )
+                await emit(
+                    "tool_call",
+                    {
+                        "turn_id": turn_id,
+                        "call_id": call_id,
+                        "name": route.capability,
+                        "input": route.arguments,
+                    },
+                )
+                success = False
+                output = ""
+                response = "I couldn't complete that action."
+                try:
+                    result = await tool.execute(
+                        route.arguments,
+                        ExecutionContext(
+                            trace_id=handle.trace_id,
+                            user_utterance=text,
+                            config={
+                                "delivery": "written",
+                                "approval_surface": "interactive",
+                                "tool_origin": "agent_chat",
+                                "cwd": str(cwd),
+                                "viki_request_approval": handle.request_approval,
+                            },
+                            memory_read=None,
+                            approved_by=None,
+                        ),
+                    )
+                    success = bool(result.success)
+                    raw_output = result.output
+                    output = (
+                        raw_output
+                        if isinstance(raw_output, str)
+                        else json.dumps(raw_output, ensure_ascii=False, default=str)
+                    )
+                    from viki.kernel.models import CapabilityName
+
+                    descriptor = runtime.registry.get(
+                        CapabilityName(route.capability)
+                    )
+                    if success and descriptor.success_response is not None:
+                        typed_args = descriptor.args_model.model_validate(route.arguments)
+                        response = descriptor.success_response(typed_args, output)
+                    elif success:
+                        response = output.strip() or "Completed."
+                    else:
+                        response = "I couldn't complete that action."
+                except asyncio.CancelledError:
+                    elapsed_ms = int((time.monotonic() - route_started) * 1000)
+                    await emit(
+                        "tool_result",
+                        {
+                            "turn_id": turn_id,
+                            "call_id": call_id,
+                            "output": "Action cancelled.",
+                            "is_error": True,
+                            "duration_ms": elapsed_ms,
+                        },
+                    )
+                    await finish(
+                        "cancelled",
+                        route="deterministic",
+                        generation_count=0,
+                    )
+                    return
+                except Exception:
+                    log.exception(
+                        "VIKI deterministic route failed: capability=%s trace_id=%s",
+                        route.capability,
+                        handle.trace_id,
+                    )
+                    output = "Action failed."
+                elapsed_ms = int((time.monotonic() - route_started) * 1000)
+                log.info(
+                    "VIKI turn route completed: route=deterministic provider=ollama "
+                    "model=none think=false capability=%s started_at_epoch_ms=%d "
+                    "elapsed_ms=%d success=%s trace_id=%s",
+                    route.capability,
+                    int(request_started_at * 1000),
+                    elapsed_ms,
+                    success,
+                    handle.trace_id,
+                )
+                await emit(
+                    "tool_result",
+                    {
+                        "turn_id": turn_id,
+                        "call_id": call_id,
+                        "output": output[:2000],
+                        "is_error": not success,
+                        "duration_ms": elapsed_ms,
+                    },
+                )
+                if success:
+                    await emit(
+                        "assistant_text",
+                        {"turn_id": turn_id, "message_id": message_id, "text": response},
+                    )
+                    await finish(
+                        "done",
+                        {},
+                        route="deterministic",
+                        generation_count=0,
+                    )
+                else:
+                    await finish(
+                        "error",
+                        {},
+                        "VIKI action did not complete",
+                        route="deterministic",
+                        generation_count=0,
+                    )
+                return
+
     kit_tools, system_extra = await kit_payload(session, brain)
     if tool_choices:
         from jarvis.agent_chat.tool_catalog import (
@@ -471,6 +677,13 @@ async def run_brain_turn(
         ref=ref,
         kit_tools=kit_tools,
         system_extra=system_extra,
+        request_approval=(
+            handle.request_approval
+            if session.surface == "jarvis"
+            and getattr(brain, "_viki_runtime", None) is not None
+            else None
+        ),
+        thinking_enabled=thinking_enabled,
     )
     if session.surface != "society":
         _note_skill_trigger(brain, text)
@@ -491,7 +704,8 @@ async def run_brain_turn(
     # The "thinking" line the timeline shows until the first words arrive,
     # and the watcher that fills it: every tool Jarvis reaches for and every
     # sentence it writes next to one lands in the timeline as it happens.
-    await emit("reasoning_started", {"turn_id": turn_id, "message_id": message_id})
+    if thinking_enabled is not False:
+        await emit("reasoning_started", {"turn_id": turn_id, "message_id": message_id})
     mirror.start()
 
     loop = asyncio.get_running_loop()

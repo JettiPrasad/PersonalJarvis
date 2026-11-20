@@ -101,6 +101,7 @@ export interface TurnItem {
   provider: string;
   model: string;
   effort: string;
+  thinkingEnabled: boolean | null;
   runner: string;
   status: TurnStatus;
   blocks: TurnBlock[];
@@ -323,6 +324,7 @@ export function reduceEvent(tl: Timeline, ev: AgentChatEvent): Timeline {
             provider: str(p.provider),
             model: str(p.model),
             effort: str(p.effort),
+            thinkingEnabled: typeof p.thinking_enabled === "boolean" ? p.thinking_enabled : null,
             runner: str(p.runner),
             status: "running",
             blocks: [],
@@ -366,6 +368,7 @@ export function reduceEvent(tl: Timeline, ev: AgentChatEvent): Timeline {
       // redacts it), so this is what the person sees meanwhile: one live
       // row, "Thinking…", counting the seconds until the finished block.
       return updateTurn(base, turnId, (turn) => {
+        if (turn.thinkingEnabled === false) return turn;
         const last = turn.blocks[turn.blocks.length - 1];
         if (last && last.kind === "reasoning" && last.live) return turn;
         return {

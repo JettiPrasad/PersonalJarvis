@@ -98,6 +98,20 @@ describe("agent-chat reduce", () => {
     expect((tl.items[0] as TurnItem).blocks).toHaveLength(2);
   });
 
+  it("keeps thinking-off turns panel-free and preserves the chosen mode on the turn", () => {
+    let tl = reduceEvents(EMPTY_TIMELINE, [
+      ev("turn_started", { turn_id: "off", provider: "ollama", model: "qwen3:8b", thinking_enabled: false }),
+      ev("reasoning_started", { turn_id: "off", message_id: "m-off" }, false),
+    ]);
+    expect((tl.items[0] as TurnItem).thinkingEnabled).toBe(false);
+    expect((tl.items[0] as TurnItem).blocks).toHaveLength(0);
+
+    tl = reduceEvent(tl, ev("turn_started", { turn_id: "on", provider: "ollama", model: "qwen3:8b", thinking_enabled: true }));
+    tl = reduceEvent(tl, ev("reasoning_started", { turn_id: "on", message_id: "m-on" }, false));
+    expect((tl.items[1] as TurnItem).thinkingEnabled).toBe(true);
+    expect((tl.items[1] as TurnItem).blocks[0]).toMatchObject({ kind: "reasoning", text: "", live: true });
+  });
+
   it("ends a live thought when text or a tool call follows, and times tool calls from the log", () => {
     let tl = reduceEvents(EMPTY_TIMELINE, [
       ev("turn_started", { turn_id: "t6" }),

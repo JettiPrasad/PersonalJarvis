@@ -40,7 +40,13 @@ export function orbDriveFor(state: VoiceState): OrbDrive {
     case "speaking":
       return "speech";
     case "thinking":
+    case "transcribing":
+    case "routing":
+    case "acting":
       return "pulse";
+    case "waking":
+    case "confirmation_required":
+      return "flicker";
     case "connecting":
       return "flicker";
     default:
