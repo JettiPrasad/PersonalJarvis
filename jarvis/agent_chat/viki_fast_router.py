@@ -57,11 +57,24 @@ _SEARCH_RE = re.compile(
 )
 
 
+_COMPOUND_RE = re.compile(
+    r"^open\s+(?:the\s+)?(?:google\s+chrome|chrome|google|browser|the\s+browser)\s+(?:and|then)\s+"
+    r"(?:search|google|look\s+up)(?:\s+(?:google\s+)?for)?\s+(.+?)[.!?]*$",
+    re.IGNORECASE,
+)
+
+
 def route_obvious_request(text: str) -> VikiFastRoute | None:
     """Map only unambiguous supported requests to typed VIKI capability calls."""
     normalized = " ".join(text.strip().split())
     if not normalized:
         return None
+
+    compound = _COMPOUND_RE.fullmatch(normalized)
+    if compound:
+        query = compound.group(1).strip()
+        if 0 < len(query) <= 512:
+            return VikiFastRoute("browser.search", {"query": query})
 
     match = _OPEN_RE.fullmatch(normalized)
     if match:
