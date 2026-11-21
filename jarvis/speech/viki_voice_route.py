@@ -21,6 +21,10 @@ _WAKE = re.compile(
 def _runtime(pipeline):
     seen: set[int] = set()
     stack = [getattr(pipeline, "_base_brain", None), getattr(pipeline, "_brain", None)]
+    for _b in list(stack):
+        _rb = getattr(_b, "real_brain", None)
+        if _rb is not None:
+            stack.append(_rb)
     steps = 0
     while stack and steps < 40:
         steps += 1

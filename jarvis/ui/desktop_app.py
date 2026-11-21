@@ -1958,6 +1958,10 @@ class DesktopApp:
                 self._pending_skill_notes: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
 
             @property
+            def real_brain(self) -> Any:
+                return brain_holder["brain"]
+
+            @property
             def active_provider(self) -> str:
                 brain = brain_holder["brain"]
                 return str(getattr(brain, "active_provider", "starting"))
