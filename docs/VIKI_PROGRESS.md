@@ -114,3 +114,7 @@
 5. **Gate checklist:** Python/venv verified; secret audit clean; Ollama startup and fallback behaviors documented; remaining suite and desktop startup underway by owner.
 6. **Risks / discrepancies:** Ollama uninstalled; app defaults will fail fast on local Ollama calls until Phase 2 address provider wiring.
 7. **Next:** Owner completes Phase 1 test suite and DesktopApp ready indicator verification. Proceed to Phase 2 upon owner confirmation.
+
+## 2026-11-21 Milestone 1 (voice) reached
+- Voice fast route (jarvis/speech/viki_voice_route.py) + router sites/search/compound; launcher scripts/run_viki.ps1; STT faster-whisper small.en (en, int8); Ollama gemma4:e4b.
+- Known gaps: no Piper voice downloaded (replies silent), free-form requests hit viki-legacy-execution-blocked by design.
