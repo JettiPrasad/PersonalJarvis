@@ -1,0 +1,104 @@
+"""Voice-side deterministic VIKI route: same typed capability path as Agent Chat, no model call."""
+from __future__ import annotations
+
+import logging
+import re
+import time
+import uuid
+from pathlib import Path
+
+from jarvis.agent_chat.viki_fast_router import route_obvious_request
+from jarvis.core.protocols import ExecutionContext
+
+log = logging.getLogger(__name__)
+
+_WAKE = re.compile(
+    r"^\s*(?:(?:hey|hi|ok|okay)[\s,]+)?(?:viki|vicky|vikki|vickie|vicki)\b[\s,.:!-]*",
+    re.IGNORECASE,
+)
+
+
+def _runtime(pipeline):
+    seen: set[int] = set()
+    stack = [getattr(pipeline, "_base_brain", None), getattr(pipeline, "_brain", None)]
+    steps = 0
+    while stack and steps < 40:
+        steps += 1
+        obj = stack.pop()
+        if obj is None or id(obj) in seen:
+            continue
+        seen.add(id(obj))
+        rt = getattr(obj, "_viki_runtime", None)
+        if rt is not None:
+            return rt
+        for attr in ("_brain", "brain", "_inner", "inner", "_base_brain"):
+            child = getattr(obj, attr, None)
+            if child is not None:
+                stack.append(child)
+    return None
+
+
+async def try_viki_fast_route(pipeline, text: str, lang: str) -> bool:
+    """Return True when the utterance was fully handled by a deterministic VIKI route."""
+    try:
+        runtime = _runtime(pipeline)
+        if runtime is None:
+            return False
+        cleaned = _WAKE.sub("", text or "", count=1).strip()
+        route = route_obvious_request(cleaned)
+        if route is None:
+            return False
+        context = runtime.task_context()
+        allowed, _reason = runtime.brain_gate.authorize_call(
+            context, route.capability, route.arguments
+        )
+        tool = runtime.tools().get(route.capability)
+        if not allowed or tool is None:
+            return False
+    except Exception:  # noqa: BLE001 - never break the voice turn before acting
+        log.exception("VIKI voice route precheck failed; falling back to the brain")
+        return False
+
+    started = time.monotonic()
+    success = False
+    message = "I couldn't complete that action."
+    try:
+        result = await tool.execute(
+            route.arguments,
+            ExecutionContext(
+                trace_id=uuid.uuid4().hex,
+                user_utterance=text,
+                config={
+                    "delivery": "written",
+                    "approval_surface": "interactive",
+                    "tool_origin": "agent_chat",
+                    "cwd": str(Path.home()),
+                },
+                memory_read=None,
+                approved_by=None,
+            ),
+        )
+        success = bool(result.success)
+        if success:
+            from viki.kernel.models import CapabilityName
+
+            raw = result.output
+            output = raw if isinstance(raw, str) else str(raw)
+            descriptor = runtime.registry.get(CapabilityName(route.capability))
+            if descriptor.success_response is not None:
+                typed = descriptor.args_model.model_validate(route.arguments)
+                message = descriptor.success_response(typed, output)
+            else:
+                message = output.strip() or "Done."
+    except Exception:  # noqa: BLE001
+        log.exception("VIKI voice route failed: capability=%s", route.capability)
+    elapsed_ms = int((time.monotonic() - started) * 1000)
+    log.info(
+        "VIKI voice route: capability=%s success=%s elapsed_ms=%d model=none",
+        route.capability, success, elapsed_ms,
+    )
+    try:
+        await pipeline._speak(message, lang, kind="reply")
+    except Exception:  # noqa: BLE001 - the action already ran; speech is best effort
+        log.debug("VIKI voice route: speaking failed", exc_info=True)
+    return True

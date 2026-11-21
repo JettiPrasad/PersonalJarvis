@@ -15155,6 +15155,10 @@ class SpeechPipeline:
         # for heavy work, decided HERE from the deterministic turn plan —
         # never after the router's first model round. See
         # jarvis/voice/instant_ack.py for the contract.
+        from jarvis.speech.viki_voice_route import try_viki_fast_route
+        if await try_viki_fast_route(self, text, lang):
+            return await self._finish_after_response(barged=False)
+
         self._arm_instant_ack(text, lang)
 
         # Latenz-Sprint-1: Streaming-Pfad — Brain-Output wird Satz-fuer-Satz
