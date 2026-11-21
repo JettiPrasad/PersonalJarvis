@@ -6,4 +6,5 @@ $env:JARVIS_VIKI_IDENTITY = "viki-agent"
 $env:JARVIS__BRAIN__PRIMARY = "ollama"
 $env:JARVIS__STT__PROVIDER = "faster-whisper"
 $env:JARVIS__STT__MODEL = "base"
+$env:JARVIS__TTS__PROVIDER = "piper-local"
 .\.venv\Scripts\python.exe -m jarvis.ui.desktop_app
