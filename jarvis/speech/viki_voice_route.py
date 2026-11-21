@@ -13,7 +13,7 @@ from jarvis.core.protocols import ExecutionContext
 log = logging.getLogger(__name__)
 
 _WAKE = re.compile(
-    r"^\s*(?:(?:hey|hi|ok|okay)[\s,]+)?(?:viki|vicky|vikki|vickie|vicki)\b[\s,.:!-]*",
+    r"^\s*(?:(?:hey|hi|ok|okay)[\s,]+)?(?:viki|vicky|vikki|vickie|vicki|wiki|wicky|wikki|veeki|vickey|biki|bicky)\b[\s,.:!-]*",
     re.IGNORECASE,
 )
 
