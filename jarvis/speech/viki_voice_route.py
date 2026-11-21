@@ -43,9 +43,11 @@ async def try_viki_fast_route(pipeline, text: str, lang: str) -> bool:
     try:
         runtime = _runtime(pipeline)
         if runtime is None:
+            log.info('VIKI voice route: no runtime found; brain types=%s', [type(getattr(pipeline,'_base_brain',None)).__name__, type(getattr(pipeline,'_brain',None)).__name__])
             return False
         cleaned = _WAKE.sub("", text or "", count=1).strip()
         route = route_obvious_request(cleaned)
+        log.info('VIKI voice route: cleaned=%r matched=%s', cleaned, route is not None)
         if route is None:
             return False
         context = runtime.task_context()
