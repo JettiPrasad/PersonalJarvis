@@ -4,4 +4,6 @@ $env:JARVIS_VIKI_MODE = "observe"
 $env:JARVIS_VIKI_DATA_CLASS = "private"
 $env:JARVIS_VIKI_IDENTITY = "viki-agent"
 $env:JARVIS__BRAIN__PRIMARY = "ollama"
+$env:JARVIS__STT__PROVIDER = "faster-whisper"
+$env:JARVIS__STT__MODEL = "base"
 .\.venv\Scripts\python.exe -m jarvis.ui.desktop_app
