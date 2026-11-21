@@ -51,6 +51,12 @@ _SITES: dict[str, str] = {
 }
 
 
+_SEARCH_RE = re.compile(
+    r"^(?:search\s+(?:google\s+)?for|search\s+google\s+for|google|look\s+up)\s+(.+?)[.!?]*$",
+    re.IGNORECASE,
+)
+
+
 def route_obvious_request(text: str) -> VikiFastRoute | None:
     """Map only unambiguous supported requests to typed VIKI capability calls."""
     normalized = " ".join(text.strip().split())
@@ -76,6 +82,12 @@ def route_obvious_request(text: str) -> VikiFastRoute | None:
         if _HOST_RE.fullmatch(target):
             return VikiFastRoute("browser.open_url", {"url": f"https://{target}"})
         return None
+
+    search = _SEARCH_RE.fullmatch(normalized)
+    if search:
+        query = search.group(1).strip()
+        if 0 < len(query) <= 512:
+            return VikiFastRoute("browser.search", {"query": query})
 
     if re.fullmatch(r"(?:check|show|get)\s+(?:my\s+)?(?:disk\s+)?storage", normalized, re.I):
         return VikiFastRoute("system.get_storage", {})
