@@ -31,6 +31,26 @@ _APPLICATIONS = {
 }
 
 
+_SITES: dict[str, str] = {
+    "whatsapp": "https://web.whatsapp.com",
+    "whatsapp web": "https://web.whatsapp.com",
+    "web whatsapp": "https://web.whatsapp.com",
+    "google": "https://www.google.com",
+    "gmail": "https://mail.google.com",
+    "github": "https://github.com",
+    "google maps": "https://maps.google.com",
+    "maps": "https://maps.google.com",
+    "google drive": "https://drive.google.com",
+    "drive": "https://drive.google.com",
+    "netflix": "https://www.netflix.com",
+    "spotify": "https://open.spotify.com",
+    "instagram": "https://www.instagram.com",
+    "linkedin": "https://www.linkedin.com",
+    "chatgpt": "https://chatgpt.com",
+    "claude": "https://claude.ai",
+}
+
+
 def route_obvious_request(text: str) -> VikiFastRoute | None:
     """Map only unambiguous supported requests to typed VIKI capability calls."""
     normalized = " ".join(text.strip().split())
@@ -41,6 +61,8 @@ def route_obvious_request(text: str) -> VikiFastRoute | None:
     if match:
         target_raw = match.group(1).strip().rstrip(".!?")
         target = target_raw.lower()
+        if target in _SITES:
+            return VikiFastRoute("browser.open_url", {"url": _SITES[target]})
         if target in _APPLICATIONS:
             return VikiFastRoute(
                 "application.launch", {"app_id": _APPLICATIONS[target]}
