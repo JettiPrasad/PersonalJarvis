@@ -42,6 +42,20 @@ def _runtime(pipeline):
     return None
 
 
+def _spoken(capability: str, message: str) -> str:
+    """Short spoken form; the full text stays in the chat and the log."""
+    if capability != "filesystem.search":
+        return message
+    lines = [ln.strip() for ln in message.splitlines() if ln.strip()]
+    truncated = any(ln == "[truncated]" for ln in lines)
+    lines = [ln for ln in lines if ln != "[truncated]"]
+    if len(lines) <= 1:
+        return message if lines else "I found nothing matching that."
+    names = [ln.replace("\\", "/").rsplit("/", 1)[-1] for ln in lines[:3]]
+    more = "more than " if truncated else ""
+    return f"I found {more}{len(lines)} matches. The first ones are: " + ", ".join(names) + "."
+
+
 async def try_viki_fast_route(pipeline, text: str, lang: str) -> bool:
     """Return True when the utterance was fully handled by a deterministic VIKI route."""
     try:
@@ -104,7 +118,7 @@ async def try_viki_fast_route(pipeline, text: str, lang: str) -> bool:
         route.capability, success, elapsed_ms,
     )
     try:
-        await pipeline._speak(message, lang, kind="reply")
+        await pipeline._speak(_spoken(route.capability, message), lang, kind="reply")
     except Exception:  # noqa: BLE001 - the action already ran; speech is best effort
         log.debug("VIKI voice route: speaking failed", exc_info=True)
     return True
