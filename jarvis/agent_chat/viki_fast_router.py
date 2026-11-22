@@ -65,7 +65,7 @@ _COMPOUND_RE = re.compile(
 
 
 _FIND_RE = re.compile(
-    r"^(?:(?:find|locate|search\s+for|where\s+is|where\s+are|show\s+me)\s+)?(?:my\s+|the\s+)?(?:file\s+(?:named\s+|called\s+)?)?([\w .\-]{2,80}?)(?:\s+file)?\s+(?:on\s+(?:my\s+)?(?:pc|computer|laptop))[.!?]*$",
+    r"^(?:(?:find|locate|search\s+for|where\s+is|where\s+are|show\s+me)\s+)?(?:my\s+|the\s+)?(?:file\s+(?:named\s+|called\s+)?)?([\w .\-]{2,80}?)(?:\s+file)?\s+(?:(?:on|in|from)\s+(?:my\s+)?(?:pc|computer|laptop|system))[.!?]*$",
     re.IGNORECASE,
 )
 
