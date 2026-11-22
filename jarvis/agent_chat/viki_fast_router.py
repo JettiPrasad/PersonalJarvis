@@ -64,6 +64,12 @@ _COMPOUND_RE = re.compile(
 )
 
 
+_FIND_RE = re.compile(
+    r"^(?:(?:find|locate|search\s+for|where\s+is|where\s+are|show\s+me)\s+)?(?:my\s+|the\s+)?(?:file\s+(?:named\s+|called\s+)?)?([\w .\-]{2,80}?)(?:\s+file)?\s+(?:on\s+(?:my\s+)?(?:pc|computer|laptop))[.!?]*$",
+    re.IGNORECASE,
+)
+
+
 def route_obvious_request(text: str) -> VikiFastRoute | None:
     """Map only unambiguous supported requests to typed VIKI capability calls."""
     normalized = " ".join(text.strip().split())
@@ -75,6 +81,10 @@ def route_obvious_request(text: str) -> VikiFastRoute | None:
         query = compound.group(1).strip()
         if 0 < len(query) <= 512:
             return VikiFastRoute("browser.search", {"query": query})
+
+    found = _FIND_RE.fullmatch(normalized)
+    if found:
+        return VikiFastRoute("filesystem.search", {"query": found.group(1).strip(), "path": ""})
 
     match = _OPEN_RE.fullmatch(normalized)
     if match:
