@@ -30,6 +30,9 @@ from .policy import PolicyEngine
 from .workspace import WorkspaceResolver
 
 
+_SEARCH_SKIP = frozenset({"appdata", ".cache", ".git", ".venv", "node_modules", "__pycache__", ".npm", ".nuget", ".gradle", ".ollama", ".conda", ".docker", ".cargo", ".rustup", "application data", "local settings"})
+_SEARCH_FIRST = ("desktop", "documents", "downloads")
+
 class ExecutionError(RuntimeError):
     """Raised when an authorized capability cannot be safely executed."""
 
@@ -380,7 +383,12 @@ class SecureExecutor:
         truncated = False
         for current, dirs, files in os.walk(start, followlinks=False):
             dirs[:] = sorted(
-                name for name in dirs if not (Path(current) / name).is_symlink()
+                (
+                    name for name in dirs
+                    if name.casefold() not in _SEARCH_SKIP
+                    and not (Path(current) / name).is_symlink()
+                ),
+                key=lambda n: (0 if n.casefold() in _SEARCH_FIRST else 1, n.casefold()),
             )
             visited += len(dirs) + len(files)
             if visited > 10_000:
