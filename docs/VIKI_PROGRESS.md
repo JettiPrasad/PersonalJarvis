@@ -118,3 +118,6 @@
 ## 2026-11-21 Milestone 1 (voice) reached
 - Voice fast route (jarvis/speech/viki_voice_route.py) + router sites/search/compound; launcher scripts/run_viki.ps1; STT faster-whisper small.en (en, int8); Ollama gemma4:e4b.
 - Known gaps: no Piper voice downloaded (replies silent), free-form requests hit viki-legacy-execution-blocked by design.
+
+## 2026-11-23 Files by voice
+- filesystem.open_file (docs/media only, workspace-confined), 'open the first one' after a find, spoken search summary, Amy voice, Desktop shortcut. Baseline: 97 passed / 2 known stale failures in tests/viki.
