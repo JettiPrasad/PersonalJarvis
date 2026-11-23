@@ -56,6 +56,10 @@ def _spoken(capability: str, message: str) -> str:
     return f"I found {more}{len(lines)} matches. The first ones are: " + ", ".join(names) + "."
 
 
+_FIND_OPEN_RE = re.compile(
+    r"^(?:find|locate)\s+(?:my\s+|the\s+)?(?:file\s+(?:named\s+|called\s+)?)?([\w .\-]{2,60}?)(?:\s+file)?(?:\s+(?:on|in|from)\s+(?:my\s+)?(?:pc|computer|laptop|system))?\s+(?:and|then)\s+open\s+(?:it|that|the\s+first(?:\s+one)?|first(?:\s+one)?)[.!?]*$",
+    re.IGNORECASE,
+)
 _FIND_STATE: dict = {"paths": [], "at": 0.0}
 _ORD = {"first": 1, "one": 1, "second": 2, "two": 2, "third": 3, "three": 3, "fourth": 4, "four": 4, "fifth": 5, "five": 5}
 _ORD_RE = re.compile(
@@ -90,6 +94,13 @@ async def try_viki_fast_route(pipeline, text: str, lang: str) -> bool:
             log.info('VIKI voice route: no runtime found; brain types=%s', [type(getattr(pipeline,'_base_brain',None)).__name__, type(getattr(pipeline,'_brain',None)).__name__])
             return False
         cleaned = _WAKE.sub("", text or "", count=1).strip()
+        compound = _FIND_OPEN_RE.fullmatch(cleaned)
+        if compound:
+            _FIND_STATE["paths"] = []
+            handled = await try_viki_fast_route(pipeline, f"find {compound.group(1).strip()} on my pc", lang)
+            if handled and _FIND_STATE["paths"]:
+                await try_viki_fast_route(pipeline, "open the first one", lang)
+            return True
         route = _ordinal_route(cleaned) or route_obvious_request(cleaned)
         log.info('VIKI voice route: cleaned=%r matched=%s', cleaned, route is not None)
         if route is None:

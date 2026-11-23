@@ -70,6 +70,12 @@ _FIND_RE = re.compile(
 )
 
 
+_FIND_BARE_RE = re.compile(
+    r"^(?:find|locate)\s+(?!out\b)(?:my\s+|the\s+)?(?:file\s+(?:named\s+|called\s+)?)?([\w .\-]{2,60}?)(?:\s+file)?[.!?]*$",
+    re.IGNORECASE,
+)
+
+
 def route_obvious_request(text: str) -> VikiFastRoute | None:
     """Map only unambiguous supported requests to typed VIKI capability calls."""
     normalized = " ".join(text.strip().split())
@@ -85,6 +91,10 @@ def route_obvious_request(text: str) -> VikiFastRoute | None:
     found = _FIND_RE.fullmatch(normalized)
     if found:
         return VikiFastRoute("filesystem.search", {"query": found.group(1).strip(), "path": ""})
+
+    bare = _FIND_BARE_RE.fullmatch(normalized)
+    if bare:
+        return VikiFastRoute("filesystem.search", {"query": bare.group(1).strip(), "path": ""})
 
     match = _OPEN_RE.fullmatch(normalized)
     if match:
