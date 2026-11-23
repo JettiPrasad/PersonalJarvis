@@ -38,6 +38,7 @@ class CapabilityName(StrEnum):
     FILESYSTEM_LIST_WORKSPACE = "filesystem.list_workspace"
     FILESYSTEM_READ_FILE = "filesystem.read_file"
     FILESYSTEM_SEARCH = "filesystem.search"
+    FILESYSTEM_OPEN_FILE = "filesystem.open_file"
     FILESYSTEM_STAT = "filesystem.stat"
     FILESYSTEM_WRITE_FILE = "filesystem.write_file"
     DEVELOPER_GIT_STATUS = "developer.git_status"
@@ -77,6 +78,12 @@ class SearchWorkspaceArgs(BaseModel):
 
 
 class StatPathArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    path: str = Field(min_length=1, max_length=1024)
+
+
+class OpenFileArgs(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     path: str = Field(min_length=1, max_length=1024)

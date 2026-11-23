@@ -7,7 +7,7 @@ import time
 import uuid
 from pathlib import Path
 
-from jarvis.agent_chat.viki_fast_router import route_obvious_request
+from jarvis.agent_chat.viki_fast_router import VikiFastRoute, route_obvious_request
 from jarvis.core.protocols import ExecutionContext
 
 log = logging.getLogger(__name__)
@@ -56,6 +56,32 @@ def _spoken(capability: str, message: str) -> str:
     return f"I found {more}{len(lines)} matches. The first ones are: " + ", ".join(names) + "."
 
 
+_FIND_STATE: dict = {"paths": [], "at": 0.0}
+_ORD = {"first": 1, "one": 1, "second": 2, "two": 2, "third": 3, "three": 3, "fourth": 4, "four": 4, "fifth": 5, "five": 5}
+_ORD_RE = re.compile(
+    r"^open\s+(?:the\s+)?(?:(?:number|result|file|match)\s+)?(first|second|third|fourth|fifth|one|two|three|four|five|[1-5])(?:\s+(?:one|file|result|match))?[.!?]*$",
+    re.IGNORECASE,
+)
+
+
+def _remember_find(output: str) -> None:
+    paths = [ln.strip() for ln in output.splitlines() if ln.strip() and ln.strip() != "[truncated]"]
+    _FIND_STATE["paths"] = paths[:20]
+    _FIND_STATE["at"] = time.monotonic()
+
+
+def _ordinal_route(cleaned: str):
+    m = _ORD_RE.fullmatch(cleaned.strip())
+    if not m or not _FIND_STATE["paths"] or time.monotonic() - _FIND_STATE["at"] > 180:
+        return None
+    key = m.group(1).lower()
+    n = int(key) if key.isdigit() else _ORD.get(key, 0)
+    paths = _FIND_STATE["paths"]
+    if 1 <= n <= len(paths):
+        return VikiFastRoute("filesystem.open_file", {"path": paths[n - 1]})
+    return None
+
+
 async def try_viki_fast_route(pipeline, text: str, lang: str) -> bool:
     """Return True when the utterance was fully handled by a deterministic VIKI route."""
     try:
@@ -64,7 +90,7 @@ async def try_viki_fast_route(pipeline, text: str, lang: str) -> bool:
             log.info('VIKI voice route: no runtime found; brain types=%s', [type(getattr(pipeline,'_base_brain',None)).__name__, type(getattr(pipeline,'_brain',None)).__name__])
             return False
         cleaned = _WAKE.sub("", text or "", count=1).strip()
-        route = route_obvious_request(cleaned)
+        route = _ordinal_route(cleaned) or route_obvious_request(cleaned)
         log.info('VIKI voice route: cleaned=%r matched=%s', cleaned, route is not None)
         if route is None:
             return False
@@ -104,6 +130,8 @@ async def try_viki_fast_route(pipeline, text: str, lang: str) -> bool:
 
             raw = result.output
             output = raw if isinstance(raw, str) else str(raw)
+            if route.capability == "filesystem.search":
+                _remember_find(output)
             descriptor = runtime.registry.get(CapabilityName(route.capability))
             if descriptor.success_response is not None:
                 typed = descriptor.args_model.model_validate(route.arguments)

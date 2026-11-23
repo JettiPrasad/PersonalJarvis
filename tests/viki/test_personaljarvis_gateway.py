@@ -45,6 +45,7 @@ def test_gateway_implements_personaljarvis_contract(tmp_path):
         "filesystem.list_workspace",
         "filesystem.read_file",
         "filesystem.search",
+        "filesystem.open_file",
         "filesystem.stat",
         "filesystem.write_file",
         "developer.git_status",

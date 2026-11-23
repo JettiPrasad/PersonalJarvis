@@ -158,6 +158,8 @@ class SecureExecutor:
             return self._search_workspace(invocation)
         if invocation.capability is CapabilityName.FILESYSTEM_STAT:
             return self._stat_path(invocation)
+        if invocation.capability is CapabilityName.FILESYSTEM_OPEN_FILE:
+            return self._open_file(invocation)
         if invocation.capability is CapabilityName.FILESYSTEM_WRITE_FILE:
             return self._write_file(invocation)
         if invocation.capability is CapabilityName.DEVELOPER_GIT_STATUS:
@@ -411,6 +413,26 @@ class SecureExecutor:
             success=True,
             output=output,
             relative_path=args.path,
+            verified=True,
+        )
+
+    def _open_file(self, invocation: Invocation) -> ExecutionResult:
+        allowed = frozenset({'.pdf', '.doc', '.docx', '.txt', '.md', '.rtf', '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp',
+                             '.xls', '.xlsx', '.csv', '.ppt', '.pptx', '.odt', '.mp3', '.wav', '.mp4', '.mkv', '.avi', '.mov'})
+        resolved = self.resolver.resolve(invocation.args.path, require_exists=True)
+        target = resolved.absolute_path
+        if not target.is_file():
+            raise ExecutionError("not a file")
+        if target.suffix.casefold() not in allowed:
+            raise ExecutionError("this file type is not allowed to be opened")
+        if os.name != "nt":
+            raise ExecutionError("opening files is only supported on Windows")
+        os.startfile(str(target))
+        return ExecutionResult(
+            capability=invocation.capability,
+            success=True,
+            output=f"Opened {target.name}",
+            relative_path=resolved.relative_path,
             verified=True,
         )
 

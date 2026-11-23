@@ -39,6 +39,7 @@ def test_viki_runtime_builds_observe_context_and_protocol_tools(
             "filesystem.list_workspace",
             "filesystem.read_file",
             "filesystem.search",
+            "filesystem.open_file",
             "filesystem.stat",
             "developer.git_status",
         }

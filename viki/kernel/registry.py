@@ -16,6 +16,7 @@ from .models import (
     GetStatusArgs,
     Invocation,
     ListWorkspaceArgs,
+    OpenFileArgs,
     OpenUrlArgs,
     PolicyDecision,
     ReadFileArgs,
@@ -261,6 +262,21 @@ def build_default_registry() -> CapabilityRegistry:
             policy_category="read_only",
             executor="filesystem.search",
             audit_fields=("query", "path"),
+        )
+    )
+    registry.register(
+        CapabilityDescriptor(
+            name=CapabilityName.FILESYSTEM_OPEN_FILE,
+            args_model=OpenFileArgs,
+            description="Open one document or media file from the workspace with its default application.",
+            available_when=_workspace_required,
+            default_decision=PolicyDecision.ALLOW,
+            verifier=_Verifier(),
+            family="filesystem",
+            policy_category="read_only",
+            executor="filesystem.open_file",
+            audit_fields=("path",),
+            terminal_on_success=True,
         )
     )
     registry.register(
