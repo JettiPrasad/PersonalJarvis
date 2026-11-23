@@ -44,6 +44,9 @@ def _runtime(pipeline):
 
 def _spoken(capability: str, message: str) -> str:
     """Short spoken form; the full text stays in the chat and the log."""
+    if capability == "system.get_status":
+        py = re.search(r"python=(\S+)", message); plat = re.search(r"platform=(\S+)", message)
+        return f"System is fine. Python {py.group(1)} on {plat.group(1)}." if py and plat else message
     if capability != "filesystem.search":
         return message
     lines = [ln.strip() for ln in message.splitlines() if ln.strip()]

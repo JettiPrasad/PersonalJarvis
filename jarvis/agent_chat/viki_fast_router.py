@@ -76,9 +76,15 @@ _FIND_BARE_RE = re.compile(
 )
 
 
+_FILLER_RE = re.compile(r"^(?:(?:sure|ok|okay|please|so|and|now|then|can\s+you|could\s+you|would\s+you)[,\s]+)+", re.IGNORECASE)
+_TRAIL_RE = re.compile(r"[,\s]+(?:please|thanks|thank\s+you)[.!?]*$", re.IGNORECASE)
+
+
 def route_obvious_request(text: str) -> VikiFastRoute | None:
     """Map only unambiguous supported requests to typed VIKI capability calls."""
     normalized = " ".join(text.strip().split())
+    normalized = _FILLER_RE.sub("", normalized, count=1).strip()
+    normalized = _TRAIL_RE.sub("", normalized).strip().rstrip(".!?,")
     if not normalized:
         return None
 
@@ -128,7 +134,7 @@ def route_obvious_request(text: str) -> VikiFastRoute | None:
         return VikiFastRoute("developer.git_status", {})
     if re.fullmatch(r"(?:list|show)\s+(?:my\s+)?workspace(?:\s+files)?", normalized, re.I):
         return VikiFastRoute("filesystem.list_workspace", {"path": ""})
-    if re.fullmatch(r"(?:check|show|get)\s+(?:the\s+)?system\s+status", normalized, re.I):
+    if re.fullmatch(r"(?:check|show|get)\s+(?:the\s+|my\s+)?(?:system\s+)?status", normalized, re.I):
         return VikiFastRoute("system.get_status", {})
     return None
 
