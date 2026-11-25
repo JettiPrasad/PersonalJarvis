@@ -130,7 +130,7 @@ def route_obvious_request(text: str) -> VikiFastRoute | None:
 
     if re.fullmatch(r"(?:check|show|get)\s+(?:my\s+)?(?:disk\s+)?storage", normalized, re.I):
         return VikiFastRoute("system.get_storage", {})
-    if re.fullmatch(r"(?:show|get|check)\s+(?:the\s+)?git\s+status", normalized, re.I):
+    if re.fullmatch(r"(?:show|get|check)\s+(?:the\s+|my\s+)?(?:(?:git|gits|gint|get|gate|kit)[,\s]*)+(?:status)?", normalized, re.I):
         return VikiFastRoute("developer.git_status", {})
     if re.fullmatch(r"(?:list|show)\s+(?:my\s+)?workspace(?:\s+files)?", normalized, re.I):
         return VikiFastRoute("filesystem.list_workspace", {"path": ""})
