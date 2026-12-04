@@ -84,6 +84,7 @@ def route_obvious_request(text: str) -> VikiFastRoute | None:
     """Map only unambiguous supported requests to typed VIKI capability calls."""
     normalized = " ".join(text.strip().split())
     normalized = _FILLER_RE.sub("", normalized, count=1).strip()
+    normalized = re.sub(r"\b(and|then)\s+(?:a|an|the)\s+(search|google)\b", r"\1 \2", normalized, flags=re.IGNORECASE)
     normalized = _TRAIL_RE.sub("", normalized).strip().rstrip(".!?,")
     if not normalized:
         return None
