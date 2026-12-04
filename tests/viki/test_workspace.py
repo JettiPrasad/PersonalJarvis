@@ -56,3 +56,23 @@ def test_symlink_escape_is_refused_when_supported(tmp_path: Path) -> None:
     resolver = make_resolver(tmp_path)
     with pytest.raises(WorkspacePathError):
         resolver.resolve("escape.txt")
+
+def test_resolver_rejects_in_workspace_junction(tmp_path):
+    import subprocess, sys, pytest
+    from viki.kernel.workspace import Workspace, WorkspaceResolver, WorkspacePathError
+    if sys.platform != "win32":
+        pytest.skip("junctions are Windows-only")
+    real = tmp_path / "real"
+    real.mkdir()
+    (real / "a.txt").write_text("x", encoding="utf-8")
+    link = tmp_path / "inner"
+    made = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(real)], capture_output=True)
+    if made.returncode != 0:
+        pytest.skip("junction creation failed")
+    try:
+        resolver = WorkspaceResolver(Workspace(workspace_id="t", root=str(tmp_path)))
+        assert resolver.resolve("real/a.txt").relative_path == "real/a.txt"
+        with pytest.raises(WorkspacePathError):
+            resolver.resolve("inner/a.txt")
+    finally:
+        subprocess.run(["cmd", "/c", "rmdir", str(link)], capture_output=True)

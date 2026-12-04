@@ -162,7 +162,9 @@ class WorkspaceResolver:
 
     def resolve(self, raw: str, *, require_exists: bool = True) -> ResolvedPath:
         relative = canonical_relative_path(raw)
-        candidate = self.root.joinpath(*relative.split("/")).resolve(strict=False)
+        lexical = self.root.joinpath(*relative.split("/"))
+        self._reject_link_components(lexical)
+        candidate = lexical.resolve(strict=False)
         _reject_windows_short_name(candidate)
 
         try:
