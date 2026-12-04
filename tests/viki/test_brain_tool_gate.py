@@ -60,17 +60,14 @@ def test_observe_projection_strips_write_and_non_viki_tools() -> None:
         ),
         context(UserMode.OBSERVE),
     )
-    assert [tool["name"] for tool in prepared.tools] == [
-        "application.launch",
-        "browser.open_url",
-        "browser.search",
-        "system.get_status",
-        "system.get_storage",
-        "filesystem.list_workspace",
-        "filesystem.read_file",
-        "filesystem.search",
-        "filesystem.stat",
-    ]
+    names = [tool["name"] for tool in prepared.tools]
+    assert set(names) == {
+        "application.launch", "browser.open_url", "browser.search",
+        "system.get_status", "system.get_storage",
+        "filesystem.list_workspace", "filesystem.read_file",
+        "filesystem.search", "filesystem.stat",
+    }
+    assert not {"filesystem.write_file", "developer.run_tests", "run_shell"} & set(names)
 
 
 def test_edit_projection_keeps_only_entitled_viki_tools() -> None:

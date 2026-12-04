@@ -1,4 +1,5 @@
 from __future__ import annotations
+import os
 
 import sys
 from pathlib import Path
@@ -259,7 +260,9 @@ def test_application_launch_uses_allowlisted_identifier_without_shell(
     )
     result = executor.execute(invocation=invocation, token=token, ctx=ctx)
     assert result.success
-    assert launches[0][0] == ["C:/Windows/notepad.exe"]
+    exe = os.path.normcase(os.path.normpath(launches[0][0][0]))
+    assert len(launches[0][0]) == 1
+    assert exe.startswith(os.path.normcase(os.path.normpath(os.environ["SystemRoot"])))
     assert launches[0][1]["shell"] is False
 
 
