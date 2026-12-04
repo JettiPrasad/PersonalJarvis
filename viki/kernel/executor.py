@@ -547,11 +547,22 @@ class SecureExecutor:
             verified=completed.returncode == 0,
         )
 
+    def _git_repo_root(self):
+        configured = os.environ.get("JARVIS_VIKI_GIT_REPO")
+        if not configured:
+            return self.resolver.root
+        from viki.kernel.workspace import WorkspacePathError
+        try:
+            rel = os.path.relpath(configured, str(self.resolver.root)).replace("\\", "/")
+            return self.resolver.resolve(rel, require_exists=True).absolute_path
+        except (ValueError, WorkspacePathError) as exc:
+            raise ExecutionError(f"git repo path rejected: {exc}") from exc
+
     def _git_status(self, invocation: Invocation) -> ExecutionResult:
         try:
             completed = subprocess.run(
                 ["git", "status", "--short", "--branch"],
-                cwd=str(self.resolver.root),
+                cwd=str(self._git_repo_root()),
                 shell=False,
                 stdin=subprocess.DEVNULL,
                 capture_output=True,

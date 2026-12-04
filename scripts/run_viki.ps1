@@ -8,4 +8,6 @@ $env:JARVIS__BRAIN__PRIMARY = "ollama"
 $env:JARVIS__STT__PROVIDER = "faster-whisper"
 $env:JARVIS__STT__MODEL = "small.en"
 $env:JARVIS__TTS__PROVIDER = "piper-local"
+$env:JARVIS_VIKI_GIT_REPO = (Get-Location).Path
+$env:JARVIS__STT__LANGUAGE = "en"
 .\.venv\Scripts\python.exe -m jarvis.ui.desktop_app

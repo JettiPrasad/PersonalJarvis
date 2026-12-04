@@ -809,6 +809,10 @@ def _build_local_fallback(stt_cfg: Any, language: str | None) -> Any:
         device=device,
         compute_type=getattr(stt_cfg, "compute_type", "int8"),
         language=language,
+        initial_prompt=os.environ.get(
+            "JARVIS_STT_COMMAND_PROMPT",
+            "git status, git, GitHub, VIKI, open Chrome, search for, find my resume on my PC.",
+        ),
     )
 
 
