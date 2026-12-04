@@ -671,7 +671,7 @@ def _load_local_action_tools(
     from jarvis.plugins.tool.reset_orb_position import ResetOrbPositionTool
     from jarvis.plugins.tool.type_text import TypeTextTool
 
-    return {
+    tools = {
         "open_app": OpenAppTool(),
         "type_text": TypeTextTool(),
         "hotkey": HotkeyTool(),
@@ -686,6 +686,10 @@ def _load_local_action_tools(
         # on the bus; the orb-side bridge handles the Tk-thread dispatch.
         "reset_orb_position": ResetOrbPositionTool(bus=bus),
     }
+    from jarvis.viki.integration.legacy_guard import viki_enabled
+    if viki_enabled():
+        tools.pop("dispatch_to_harness", None)
+    return tools
 
 
 def _build_contact_store() -> Any:
