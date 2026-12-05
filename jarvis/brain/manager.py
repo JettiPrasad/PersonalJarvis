@@ -2694,6 +2694,8 @@ _MID_ANSWER_ERROR_PHRASES: dict[str, str] = {
 }
 
 
+_VIKI_HISTORY_MESSAGES = 6
+
 _VIKI_COMPACT_BRIEF = (
     "You are Viki, a voice-first laptop assistant. Reply in one or two short sentences, "
     "plain text, no markdown. You may only use the tools listed in this request; they are "
@@ -11725,6 +11727,8 @@ class BrainManager:
             if history_override is not None
             else (self._history if use_history else [])
         )
+        if getattr(self, "_viki_runtime", None) is not None and len(history) > _VIKI_HISTORY_MESSAGES:
+            history = list(history)[-_VIKI_HISTORY_MESSAGES:]
         _drop_in_hist = sum(
             1 for m in history
             if isinstance(getattr(m, "content", None), str)
