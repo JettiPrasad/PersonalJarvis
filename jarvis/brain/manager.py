@@ -2694,6 +2694,14 @@ _MID_ANSWER_ERROR_PHRASES: dict[str, str] = {
 }
 
 
+_VIKI_COMPACT_BRIEF = (
+    "You are Viki, a voice-first laptop assistant. Reply in one or two short sentences, "
+    "plain text, no markdown. You may only use the tools listed in this request; they are "
+    "the complete set of what you can do. If asked for something no listed tool covers "
+    "(running shell commands, writing or deleting files, installing software), say plainly "
+    "that you cannot do it. Never claim an action succeeded unless a tool result says so."
+)
+
 class BrainManager:
     """Top-level orchestrator with intent router and smart fallback."""
 
@@ -4198,6 +4206,11 @@ class BrainManager:
             return "\n\n".join((
                 override.system_extra, _WRITTEN_CHAT_STYLE, self._reply_language_directive(),
             ))
+        if getattr(self, "_viki_runtime", None) is not None:
+            return "\n\n".join((
+                _VIKI_COMPACT_BRIEF, self._reply_language_directive(),
+            ))
+
         parts: list[str] = []
 
         # Configurable assistant identity. Derived solely from the wake phrase

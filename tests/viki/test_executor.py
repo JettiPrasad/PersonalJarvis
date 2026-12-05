@@ -6,6 +6,11 @@ from pathlib import Path
 
 import pytest
 
+
+@pytest.fixture(autouse=True)
+def _clean_git_repo_env(monkeypatch):
+    monkeypatch.delenv("JARVIS_VIKI_GIT_REPO", raising=False)
+
 from viki.kernel.executor import ExecutionError, SecureExecutor
 from viki.kernel.models import (
     ApplicationLaunchArgs,
