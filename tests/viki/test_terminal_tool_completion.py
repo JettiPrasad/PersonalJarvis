@@ -176,7 +176,7 @@ async def test_storage_result_is_returned_without_model_reinterpretation() -> No
 @pytest.mark.asyncio
 @pytest.mark.parametrize("thinking_enabled", [False, True])
 async def test_nonterminal_tool_keeps_model_continuation(thinking_enabled: bool) -> None:
-    name = CapabilityName.DEVELOPER_GIT_STATUS.value
+    name = CapabilityName.SYSTEM_GET_STATUS.value
     brain = _Brain(name, {}, "The working tree is clean.")
     tool = _Tool(name, ToolResult(success=True, output="clean"))
 
