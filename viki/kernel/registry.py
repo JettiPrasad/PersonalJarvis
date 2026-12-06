@@ -143,6 +143,46 @@ def _storage_success(_args: GetStatusArgs, output: str) -> str:
     )
 
 
+def _git_status_success(args, output: str) -> str:
+    branch, sync, counts = "", "", {}
+    for line in output.splitlines():
+        if not line.strip():
+            continue
+        if line.startswith("## "):
+            head = line[3:]
+            if head.startswith("No commits yet on "):
+                branch = head[len("No commits yet on "):]
+            else:
+                branch = head.split("...")[0].split(" [")[0]
+            if "[" in head and "]" in head:
+                sync = head[head.index("[") + 1:head.index("]")]
+            continue
+        code = line[:2]
+        if code == "??":
+            kind = "untracked"
+        elif "U" in code or code in ("AA", "DD"):
+            kind = "conflicted"
+        elif "R" in code:
+            kind = "renamed"
+        elif "D" in code:
+            kind = "deleted"
+        elif "A" in code:
+            kind = "added"
+        elif "M" in code:
+            kind = "modified"
+        else:
+            kind = "changed"
+        counts[kind] = counts.get(kind, 0) + 1
+    text = f"On {branch}" if branch else "Git status"
+    if sync:
+        text += f", {sync}"
+    if counts:
+        text += ": " + ", ".join(f"{n} {k}" for k, n in counts.items())
+    else:
+        text += ", working tree clean"
+    return text + "."
+
+
 def build_default_registry() -> CapabilityRegistry:
     registry = CapabilityRegistry()
 
@@ -319,6 +359,8 @@ def build_default_registry() -> CapabilityRegistry:
             family="developer",
             policy_category="read_only",
             executor="developer.git_status",
+            success_response=_git_status_success,
+            terminal_on_success=True,
         )
     )
     registry.register(
