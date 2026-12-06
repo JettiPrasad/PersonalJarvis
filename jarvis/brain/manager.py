@@ -2697,7 +2697,7 @@ _MID_ANSWER_ERROR_PHRASES: dict[str, str] = {
 _VIKI_HISTORY_MESSAGES = 6
 
 _VIKI_COMPACT_BRIEF = (
-    "You are Viki, a voice-first laptop assistant. Reply in one or two short sentences, "
+    "You are Viki, a voice-first laptop assistant. Reply in one sentence of at most 25 words unless the user asks for detail, "
     "plain text, no markdown. You may only use the tools listed in this request; they are "
     "the complete set of what you can do. If asked for something no listed tool covers "
     "(running shell commands, writing or deleting files, installing software), say plainly "
