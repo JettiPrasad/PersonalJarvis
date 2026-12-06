@@ -4653,6 +4653,13 @@ class BrainManager:
             f"[Current date and time: {_weekdays_en[_now.weekday()]}, "
             f"{_now.strftime('%Y-%m-%d %H:%M')}]"
         ]
+        if getattr(self, "_viki_runtime", None) is not None:
+            # VIKI turns: date only (stable all day), no awareness/wiki/focus,
+            # so the prompt prefix stays byte-identical and the cache hits.
+            return (
+                f"[Current date: {_weekdays_en[_now.weekday()]}, "
+                f"{_now.strftime('%Y-%m-%d')}]"
+            )
         if self._awareness_manager is not None:
             try:
                 snap = self._awareness_manager.state.snapshot_for_prompt(max_chars=4_000)
