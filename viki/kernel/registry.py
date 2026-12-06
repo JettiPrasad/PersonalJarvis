@@ -183,6 +183,23 @@ def _git_status_success(args, output: str) -> str:
     return text + "."
 
 
+def _workspace_success(args, output: str) -> str:
+    lines = [n for n in output.splitlines() if n.strip()]
+    truncated = bool(lines) and lines[-1] == "[truncated]"
+    if truncated:
+        lines = lines[:-1]
+    if not lines:
+        return "The workspace is empty."
+    visible = [n for n in lines if not n.startswith(".")]
+    shown = visible[:6]
+    text = f"{len(lines)}{'+' if truncated else ''} entries"
+    if shown:
+        text += ": " + ", ".join(shown)
+        if len(visible) > len(shown):
+            text += ", and more"
+    return text + "."
+
+
 def build_default_registry() -> CapabilityRegistry:
     registry = CapabilityRegistry()
 
@@ -273,6 +290,8 @@ def build_default_registry() -> CapabilityRegistry:
             family="filesystem",
             policy_category="read_only",
             executor="filesystem.list_workspace",
+            success_response=_workspace_success,
+            terminal_on_success=True,
             audit_fields=("path",),
         )
     )

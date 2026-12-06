@@ -135,7 +135,7 @@ def route_obvious_request(text: str) -> VikiFastRoute | None:
         return VikiFastRoute("developer.git_status", {})
     if re.fullmatch(r"(?:show|get|check)\s+(?:the\s+|my\s+)?(?:git\s*hub|gitto|gito|gitt|giddy|get\s+hub)\s+status", normalized, re.I):
         return VikiFastRoute("developer.git_status", {})
-    if re.fullmatch(r"(?:list|show)\s+(?:my\s+)?workspace(?:\s+files)?", normalized, re.I):
+    if re.fullmatch(r"(?:what(?:'s|\s+is)?\s+(?:files?\s+)?(?:are\s+)?in|(?:list|show)(?:\s+me)?)\s+(?:my\s+|the\s+)?workspace(?:\s+files)?", normalized, re.I):
         return VikiFastRoute("filesystem.list_workspace", {"path": ""})
     if re.fullmatch(r"(?:check|show|get)\s+(?:the\s+|my\s+)?(?:system\s+)?status", normalized, re.I):
         return VikiFastRoute("system.get_status", {})
