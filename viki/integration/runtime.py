@@ -35,13 +35,8 @@ class VikiToolAdapter:
         self.name = descriptor.name.value
         self.description = descriptor.description
         decision = str(descriptor.default_decision)
-        self.schema = {
-            "name": self.name,
-            "description": self.description,
-            "parameters": descriptor.args_model.model_json_schema(),
-            "risk": decision,
-            "policy_category": descriptor.policy_category,
-        }
+        self.schema = _with_properties(descriptor.args_model.model_json_schema())
+        self.policy_category = descriptor.policy_category
         self.risk_tier = "block" if decision in {"block", "deny"} else (
             "ask" if decision in {"confirm", "strong_confirm"} else "safe"
         )
@@ -101,6 +96,16 @@ class VikiToolAdapter:
                 )
             return f"VIKI requires strong confirmation for {self.name}. Target and scope: {detail}"
         return f"VIKI requests confirmation for {self.name}. Target and arguments: {detail}"
+
+
+def _with_properties(schema: dict) -> dict:
+    """Ollama's Qwen template parser rejects a tool schema without an object
+    ``properties``; pydantic omits it for models with no fields."""
+    schema = dict(schema)
+    if not isinstance(schema.get("properties"), dict):
+        schema["properties"] = {}
+    schema.setdefault("type", "object")
+    return schema
 
 
 class VikiRuntime:
