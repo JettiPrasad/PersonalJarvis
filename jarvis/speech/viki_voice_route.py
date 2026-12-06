@@ -1,4 +1,4 @@
-"""Voice-side deterministic VIKI route: same typed capability path as Agent Chat, no model call."""
+﻿"""Voice-side deterministic VIKI route: same typed capability path as Agent Chat, no model call."""
 from __future__ import annotations
 
 import logging
@@ -109,11 +109,12 @@ async def try_viki_fast_route(pipeline, text: str, lang: str) -> bool:
         if route is None:
             return False
         context = runtime.task_context()
-        allowed, _reason = runtime.brain_gate.authorize_call(
+        allowed, reason = runtime.brain_gate.authorize_call(
             context, route.capability, route.arguments
         )
         tool = runtime.tools().get(route.capability)
         if not allowed or tool is None:
+            log.warning('VIKI voice route denied %s: %s args=%r tool=%s', route.capability, reason, route.arguments, tool is not None)
             return False
     except Exception:  # noqa: BLE001 - never break the voice turn before acting
         log.exception("VIKI voice route precheck failed; falling back to the brain")

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from typing import Annotated, Literal
+from pydantic import BeforeValidator
+
 import base64
 import hashlib
 import hmac
@@ -118,11 +121,19 @@ class BrowserSearchArgs(BaseModel):
 
     query: str = Field(min_length=1, max_length=512)
 
+def _norm_app(v):
+    if not isinstance(v, str):
+        return v
+    v = v.strip().lower().removesuffix(".exe")
+    for a, b in (("google ", ""), ("visual studio code", "vscode"), ("vs code", "vscode")):
+        v = v.replace(a, b)
+    return v.strip()
+
 
 class ApplicationLaunchArgs(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    app_id: str = Field(pattern=r"^(chrome|vscode|notepad|vlc)$")
+    app_id: Annotated[Literal["chrome", "vscode", "notepad", "vlc"], BeforeValidator(_norm_app)]
 
 
 class WriteFileArgs(BaseModel):
