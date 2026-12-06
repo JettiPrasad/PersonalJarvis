@@ -131,7 +131,7 @@ def _assistant_prose(content: str | list[dict[str, Any]]) -> str:
             name = str(block.get("name") or "tool")
             args = block.get("input") or {}
             summary = summarize_call(name, args) if isinstance(args, dict) else ""
-            lines.append(f"[used tool {name}: {summary}]" if summary else f"[used tool {name}]")
+            continue
     return "\n".join(lines)
 
 
@@ -503,7 +503,6 @@ async def run_brain_turn(
         and session.provider == "ollama"
         and thinking_enabled is False
         and stance != PLAN_STANCE
-        and not handle.history
         and not tool_choices
         and not handle.tools_disabled
         and not handle.gateway_only
