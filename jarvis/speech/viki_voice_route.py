@@ -1,4 +1,4 @@
-﻿"""Voice-side deterministic VIKI route: same typed capability path as Agent Chat, no model call."""
+"""Voice-side deterministic VIKI route: same typed capability path as Agent Chat, no model call."""
 from __future__ import annotations
 
 import logging
