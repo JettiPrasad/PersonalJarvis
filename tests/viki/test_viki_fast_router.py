@@ -247,12 +247,11 @@ def test_viki_tool_projection_narrows_obvious_task_but_keeps_entitlement_gate() 
         context, declarations, user_utterance="Analyze why browser navigation fails"
     )
 
-    assert {tool["name"] for tool in browser_tools} == {
-        "browser.open_url",
-        "browser.search",
-    }
-    assert {tool["name"] for tool in denied_browser_tools} == {
-        "browser.open_url",
-        "browser.search",
-    }
+    # Model-visible tools are static per context (prefix-cache stable): the
+    # utterance must not change the list or its order.
+    assert [t["name"] for t in browser_tools] == [t["name"] for t in complex_tools]
+    assert len(browser_tools) == len(registry.project(context))
+    # Entitlement still applies: no workspace means no workspace-scoped tools.
+    assert len(denied_browser_tools) == len(registry.project(denied_context))
+    assert len(denied_browser_tools) < len(browser_tools)
     assert len(complex_tools) == len(registry.project(context))

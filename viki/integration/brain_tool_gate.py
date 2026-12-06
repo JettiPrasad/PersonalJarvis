@@ -103,13 +103,6 @@ class VikiBrainToolGate:
         """
         projected = self.registry.project(context)
         allowed = {item.name.value for item in projected}
-        families = _task_families(user_utterance)
-        if families is not None:
-            scoped = {
-                item.name.value for item in projected if item.family in families
-            }
-            if scoped:
-                allowed.intersection_update(scoped)
         seen: set[str] = set()
         filtered: list[dict[str, Any]] = []
         for raw in tools:
